@@ -85,3 +85,27 @@ static func decode(code: String) -> Dictionary:
 	if port < 1:
 		return {"ok": false}
 	return {"ok": true, "ip": ip, "port": port}
+
+
+## Parses a plain "IPv4" or "IPv4:port" string (e.g. a Hamachi, Tailscale, or ZeroTier address)
+## and returns {"ok": true, "ip": ip, "port": port, "code": encoded}, or {"ok": false}.
+static func parse_ip_port(text: String, default_port: int = 45703) -> Dictionary:
+	var cleaned := text.strip_edges()
+	if cleaned == "":
+		return {"ok": false}
+	var ip := cleaned
+	var port := default_port
+	var colon := cleaned.find(":")
+	if colon != -1:
+		if cleaned.find(":", colon + 1) != -1:
+			return {"ok": false}
+		ip = cleaned.substr(0, colon).strip_edges()
+		var port_str := cleaned.substr(colon + 1).strip_edges()
+		if not port_str.is_valid_int():
+			return {"ok": false}
+		port = int(port_str)
+	var code := encode(ip, port)
+	if code == "":
+		return {"ok": false}
+	var decoded := decode(code)
+	return {"ok": true, "ip": String(decoded["ip"]), "port": int(decoded["port"]), "code": code}
