@@ -4595,7 +4595,7 @@ func _build_campaign_wizard(col: VBoxContainer, allow_close: bool, on_close: Cal
 
 	step["join_code"] = func():
 		clear.call()
-		add_heading.call("Enter the code your host gave you:")
+		add_heading.call("Enter the join code (or host IP):")
 		# `2026-09-21` (playtest 921): "make join game code copy and paste-able." JoinCode.decode
 		# already strips dashes/spaces/case on its own, so max_length only needs to be generous
 		# enough that a paste with a little extra whitespace around it doesn't get truncated
@@ -4607,14 +4607,14 @@ func _build_campaign_wizard(col: VBoxContainer, allow_close: bool, on_close: Cal
 		code_row.alignment = BoxContainer.ALIGNMENT_CENTER
 		code_row.add_theme_constant_override("separation", int(Tokens.SPACE_2))
 		var code_edit := LineEdit.new()
-		code_edit.placeholder_text = "XXXXX-XXXXX"
-		code_edit.max_length = 20
-		code_edit.custom_minimum_size = Vector2(180.0, 0.0)
+		code_edit.placeholder_text = "XXXXX-XXXXX or IP"
+		code_edit.max_length = 25
+		code_edit.custom_minimum_size = Vector2(210.0, 0.0)
 		code_edit.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		code_row.add_child(code_edit)
 		var paste_btn := Button.new()
 		paste_btn.text = "Paste"
-		paste_btn.tooltip_text = "Paste the code from your clipboard"
+		paste_btn.tooltip_text = "Paste the code or IP from your clipboard"
 		paste_btn.pressed.connect(func():
 			_sfx_move()
 			code_edit.text = DisplayServer.clipboard_get()
@@ -4630,8 +4630,10 @@ func _build_campaign_wizard(col: VBoxContainer, allow_close: bool, on_close: Cal
 		connect_btn.pressed.connect(func():
 			var decoded := JoinCode.decode(code_edit.text)
 			if not bool(decoded.get("ok", false)):
+				decoded = JoinCode.parse_ip_port(code_edit.text, GcNet.DEFAULT_PORT)
+			if not bool(decoded.get("ok", false)):
 				_sfx_cancel()
-				status.text = "That code doesn't look right — check it and try again."
+				status.text = "That code or IP doesn't look right — check it and try again."
 				return
 			_sfx_confirm()
 			on_join_online.call(String(decoded["ip"]), int(decoded["port"])))
@@ -5217,6 +5219,28 @@ func _join_code_row(body: Control, font_size: int) -> LineEdit:
 	return field
 
 
+## Lets a host turn any custom IPv4 (or IPv4:port) — e.g. a Hamachi, Tailscale, or ZeroTier
+## virtual-LAN address — into a join code right inside the Hosting screen.
+func _custom_ip_code_row(body: VBoxContainer) -> void:
+	var heading := Label.new()
+	heading.text = "Custom / VPN IP (Hamachi, Tailscale, ZeroTier):"
+	heading.add_theme_color_override("font_color", Tokens.TEXT_DIM)
+	body.add_child(heading)
+	var ip_edit := LineEdit.new()
+	ip_edit.placeholder_text = "Enter IPv4 (e.g. 25.12.34.56 or IP:port)"
+	ip_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(ip_edit)
+	var custom_code := _join_code_row(body, 22)
+	custom_code.placeholder_text = "XXXXX-XXXXX"
+	ip_edit.text_changed.connect(func(new_text: String):
+		var parsed := JoinCode.parse_ip_port(new_text, GcNet.DEFAULT_PORT)
+		if bool(parsed.get("ok", false)):
+			custom_code.text = String(parsed["code"])
+		else:
+			custom_code.text = ""
+			custom_code.placeholder_text = "XXXXX-XXXXX" if new_text.strip_edges() == "" else "Invalid IPv4")
+
+
 ## Both KYBER player ids GC's automatic team assignment can use (bridge/kyber_ea_id.gd,
 ## GcPrefs) — shown right on the Hosting screen itself, not only buried in KYBER Setup…, so
 ## it's part of starting an online game rather than something a first-time host has to
@@ -5315,6 +5339,8 @@ func _start_online_host(campaign_id: StringName, faction: StringName) -> void:
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_color_override("font_color", Tokens.TEXT_DIM)
 	body.add_child(hint)
+
+	_custom_ip_code_row(body)
 
 	# Port forwarding is the one step that used to require the host to log into their own
 	# router — UPnP (bridge/gc_upnp.gd) automates it on most home routers, which already
@@ -5506,7 +5532,8 @@ func _show_manual_fallback(ui: Dictionary, body: VBoxContainer) -> void:
 	manual.text = ("Still no luck? Forward TCP port %d to this PC in your router settings and "
 		+ "use the address code above, or install a free VPN-style tool like Tailscale, ZeroTier "
 		+ "or Hamachi on both PCs — it puts you on one virtual network with no router setup at "
-		+ "all, then build a join code by hand from the IP it gives you instead of your real one.") % GcNet.DEFAULT_PORT
+		+ "all, then paste the IP it gives you into the Custom / VPN IP box above to generate a "
+		+ "join code (or your friend can enter that IP directly on the Join screen).") % GcNet.DEFAULT_PORT
 	manual.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	manual.add_theme_color_override("font_color", Tokens.TEXT_DIM)
 	body.add_child(manual)
