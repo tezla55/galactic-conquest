@@ -1,0 +1,1 @@
+[2026-12-24 13:01:28.613] [KYBER] [debug] [Source/Entity/Overrides/PrintDebugTextEntity.cpp:34] [PrintDebugText] BXL Capital Ship Disabled AP Randomness Functions

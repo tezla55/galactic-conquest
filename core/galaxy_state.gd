@@ -1,56 +1,35 @@
 class_name GalaxyState
 extends RefCounted
 
-## The entire campaign. Serialises to JSON and back with no loss, which is what makes
-## save files, test fixtures and crash recovery all the same problem.
 
-## 2: reinforcements moved from a faction-wide tier to a per-fleet Fleet.reinforcement_tier.
-## 3: fleets carried a unit roster (vehicles / specials / heroes) + dead_heroes tracking.
-## 4: the unit-buying system was removed — fleets are just strength + reinforcement_tier.
-## 5: multi-campaign — `campaign_id` names which era's map this state belongs to.
-## 6: `two_player` — a local hotseat war with no AI at all; see TurnResolver.
-## 7: `battles_won` / `battles_lost` / `worlds_captured` — lifetime per-faction counters,
-##    for the victory/defeat screen. Missing on an old save loads as empty (all zero),
-##    same as a fresh campaign — there is no way to reconstruct history retroactively, and
-##    that's fine: the numbers are a nice-to-have on top of an otherwise-working save, not
-##    load-bearing campaign state.
 const SAVE_VERSION := 7
 
 var version: int = SAVE_VERSION
 var turn: int = 1
-var campaign_id: StringName = &"clone_wars"   ## Which campaign (data/campaigns.json).
+var campaign_id: StringName = &"clone_wars"
 var player_faction: StringName = Faction.REPUBLIC
-var active_faction: StringName = Faction.REPUBLIC  ## Whose phase it is right now.
-## A local two-human hotseat war: `player_faction`'s opponent is also human-controlled
-## (TurnResolver.end_turn hands the phase back and forth instead of running AiCommander),
-## and no AI-only starting bonus / per-round income bonus is ever paid — both sides equal.
+var active_faction: StringName = Faction.REPUBLIC
 var two_player: bool = false
-var planets: Dictionary = {}    ## StringName -> Planet
-var fleets: Dictionary = {}     ## StringName -> Fleet
-var credits: Dictionary = {}    ## StringName -> int
-var pending_battle: Dictionary = {}  ## Serialised Battle.Request, or empty.
-var ai_plan: Array = []         ## Queued AI actions, drained during the AI phase. Plain dicts.
-var campaign_seed: int = 0      ## Fixed at campaign creation; drives AI determinism.
-var difficulty: StringName = Difficulty.DEFAULT   ## easy / normal / hard; set at campaign creation.
-var ai_opened: bool = false     ## The 50/50 coin flip gave the enemy the opening move.
-## Lifetime per-faction stats for the victory/defeat screen — StringName faction -> int.
-## Updated by TurnResolver alone (_fold_battle_result, move_fleet's neutral-occupation
-## branch); nothing here computes them, this just holds the running totals. An abandoned
-## battle decides nothing, so it increments neither battles_won nor battles_lost.
+var capture_all: bool = false
+var space_battles: bool = false
+var planets: Dictionary = {}
+var fleets: Dictionary = {}
+var credits: Dictionary = {}
+var pending_battle: Dictionary = {}
+var ai_plan: Array = []
+var campaign_seed: int = 0
+var difficulty: StringName = Difficulty.DEFAULT
+var ai_opened: bool = false
+var ai_opening_phase: bool = false
 var battles_won: Dictionary = {}
 var battles_lost: Dictionary = {}
-var worlds_captured: Dictionary = {}   ## Capturable worlds only — neutral occupation + conquest.
+var worlds_captured: Dictionary = {}
 var _fleet_serial: int = 0
 
 
 func _init() -> void:
-	# Per-faction credit balances are filled by ContentLoader.new_campaign for the
-	# campaign's two sides; every read goes through `.get(faction, 0)` so an empty map
-	# before then is fine.
 	credits = {}
 
-
-# --- Queries -----------------------------------------------------------------
 
 func get_planet(planet_id: StringName) -> Planet:
 	return planets.get(planet_id, null)
@@ -60,7 +39,6 @@ func get_fleet(fleet_id: StringName) -> Fleet:
 	return fleets.get(fleet_id, null)
 
 
-## The planet a faction calls its capital, whoever currently holds it, or null.
 func capital_for(faction: StringName) -> Planet:
 	for p: Planet in planets.values():
 		if p.capital_faction == faction:
@@ -92,8 +70,6 @@ func fleets_at(planet_id: StringName) -> Array[Fleet]:
 	return out
 
 
-## The one fleet a faction has at a planet, or null. One fleet per planet is a rule
-## (see TurnResolver.move_fleet), so this is unambiguous.
 func fleet_at(planet_id: StringName, faction: StringName) -> Fleet:
 	for f: Fleet in fleets.values():
 		if f.location == planet_id and f.owner == faction:
@@ -101,24 +77,13 @@ func fleet_at(planet_id: StringName, faction: StringName) -> Fleet:
 	return null
 
 
-## Beyond this many owned worlds, extra worlds still add their own income to the
-## base below, but no longer also raise the multiplier (playtest 104, item 13: an
-## uncapped base * owned was quadratic in world count — a faction with many worlds
-## snowballed, each new conquest multiplying an already-growing base).
 const INCOME_MULTIPLIER_CAP := 4
-## Hard ceiling on the ordinary planet-income total. Past it, extra worlds add only
-## INCOME_EXTRA_PER_WORLD each instead of their full multiplied income — four rich worlds
-## were paying ~1500/turn and deciding games by themselves.
-const INCOME_CAP := 1200
+const INCOME_BONUS_PER_WORLD := 0.5
+const BASE_INCOME_MULTIPLIER := 2.0
+const INCOME_CAP := 1000
+const MAX_CREDITS := 6000
 const INCOME_EXTRA_PER_WORLD := 50
 
-## Credits paid to a faction each turn. The base is the sum of its owned worlds'
-## income; that total is then multiplied by the number of capturable worlds it
-## holds, up to INCOME_MULTIPLIER_CAP, so early expansion still pays off 1:1 per
-## world but a faction well past the cap stops compounding. The result is capped at
-## INCOME_CAP; once over it, each world beyond INCOME_MULTIPLIER_CAP adds only
-## INCOME_EXTRA_PER_WORLD. Space lanes (capturable == false) are never owned and never
-## count. A faction with no worlds earns nothing.
 func income_for(faction: StringName) -> int:
 	var base := 0
 	var owned := 0
@@ -128,21 +93,32 @@ func income_for(faction: StringName) -> int:
 			owned += 1
 	if owned == 0:
 		return 0
-	var total := base * mini(owned, INCOME_MULTIPLIER_CAP)
-	if total <= INCOME_CAP:
-		return total
-	return INCOME_CAP + maxi(0, owned - INCOME_MULTIPLIER_CAP) * INCOME_EXTRA_PER_WORLD
+	var total := int(base * (BASE_INCOME_MULTIPLIER + INCOME_BONUS_PER_WORLD * (mini(owned, INCOME_MULTIPLIER_CAP) - 1)))
+	return mini(total, INCOME_CAP)
 
 
-## The war is decided by capitals: take the enemy's and you win. Returns the winning
-## faction, or Faction.NEUTRAL while both capitals still stand with their owners.
 func victor() -> StringName:
+	if capture_all:
+		return _holder_of_every_world()
 	for p: Planet in planets.values():
 		if p.capital_faction == &"":
 			continue
 		if Faction.is_playable(p.owner) and p.owner != p.capital_faction:
 			return p.owner
 	return Faction.NEUTRAL
+
+
+func _holder_of_every_world() -> StringName:
+	var holder: StringName = Faction.NEUTRAL
+	for p: Planet in planets.values():
+		if not p.capturable:
+			continue
+		if not Faction.is_playable(p.owner):
+			return Faction.NEUTRAL
+		if holder != Faction.NEUTRAL and p.owner != holder:
+			return Faction.NEUTRAL
+		holder = p.owner
+	return holder
 
 
 func is_over() -> bool:
@@ -164,8 +140,6 @@ func battles_lost_by(faction: StringName) -> int:
 func worlds_captured_by(faction: StringName) -> int:
 	return int(worlds_captured.get(faction, 0))
 
-
-# --- Mutation ----------------------------------------------------------------
 
 func add_planet(planet: Planet) -> void:
 	planets[planet.id] = planet
@@ -195,8 +169,6 @@ func record_world_captured(faction: StringName) -> void:
 	worlds_captured[faction] = worlds_captured_by(faction) + 1
 
 
-# --- Serialisation -----------------------------------------------------------
-
 func to_dict() -> Dictionary:
 	var planet_list: Array = []
 	for p: Planet in planets.values():
@@ -214,12 +186,15 @@ func to_dict() -> Dictionary:
 		"player_faction": String(player_faction),
 		"active_faction": String(active_faction),
 		"two_player": two_player,
+		"capture_all": capture_all,
+		"space_battles": space_battles,
 		"planets": planet_list,
 		"fleets": fleet_list,
 		"credits": credit_map,
 		"pending_battle": pending_battle,
 		"difficulty": String(difficulty),
 		"ai_opened": ai_opened,
+		"ai_opening_phase": ai_opening_phase,
 		"ai_plan": ai_plan.duplicate(true),
 		"campaign_seed": campaign_seed,
 		"fleet_serial": _fleet_serial,
@@ -251,8 +226,11 @@ static func from_dict(d: Dictionary) -> GalaxyState:
 	s.player_faction = StringName(d.get("player_faction", Faction.REPUBLIC))
 	s.active_faction = StringName(d.get("active_faction", d.get("player_faction", Faction.REPUBLIC)))
 	s.two_player = bool(d.get("two_player", false))
+	s.capture_all = bool(d.get("capture_all", false))
+	s.space_battles = bool(d.get("space_battles", false))
 	s.campaign_seed = int(d.get("campaign_seed", 0))
 	s.ai_opened = bool(d.get("ai_opened", false))
+	s.ai_opening_phase = bool(d.get("ai_opening_phase", false))
 	s._fleet_serial = int(d.get("fleet_serial", 0))
 	for pd in d.get("planets", []):
 		var p := Planet.from_dict(pd)

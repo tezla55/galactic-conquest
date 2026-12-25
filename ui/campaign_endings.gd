@@ -1,10 +1,6 @@
 class_name CampaignEndings
 extends RefCounted
 
-## The epilogue on the campaign-over screen (main.gd::_show_victory_modal). Original prose in
-## the spirit of the closing beats of the original SWBF2 Galactic Conquest endings — each
-## side's victory reads as its own faction's story, and a defeat is told from the loser's
-## chair. `{cap}` is the fallen capital's name. Pure text: no game rules live here.
 
 const VICTORY := {
 	Faction.REPUBLIC: "The last Separatist droid falls silent over {cap}. In the Senate, Chancellor Palpatine declares the Clone Wars over and the Republic secure, and the Grand Army stands down to cheering crowds. A new era of peace across the galaxy has begun.",
@@ -25,9 +21,6 @@ const DEFEAT := {
 }
 
 
-## `winner` took the enemy capital `cap`. `viewer_won`: true when the person reading it is the
-## winner (VICTORY screen), false for the loser's DEFEAT screen; in two-player, always true
-## (the winner's story is what both players see). `loser` is only used for the defeat text.
 static func epilogue(winner: StringName, viewer_won: bool, cap: String) -> String:
 	var table: Dictionary = VICTORY if viewer_won else DEFEAT
 	var key: StringName = winner if viewer_won else Faction.opponent(winner)

@@ -1,0 +1,311 @@
+class_name KyberHost
+extends RefCounted
+
+
+const SERVER_NAME := "Galactic Conquest"
+const MAX_PLAYERS := 8
+const FIRST_LEVEL := "Levels/MP/Naboo_02/Naboo_02"
+const FIRST_MODE := "Blast"
+const PRESET_BF_PLUS := "bfplus"
+const PRESET_IOI := "ioi"
+const GAME_EXE := "starwarsbattlefrontii.exe"
+const CLI_RELATIVE := ".local/kyber_cli/kyber_cli.exe"
+
+
+static func mods_dir() -> String:
+	return OS.get_environment("APPDATA").path_join("ArmchairDevelopers/Kyber/Mods")
+
+
+static func detect_cli() -> String:
+	var exe_dir := OS.get_executable_path().get_base_dir()
+	for path: String in [
+			exe_dir.path_join("kyber_cli.exe"),
+			exe_dir.path_join(CLI_RELATIVE),
+			exe_dir.path_join("..").path_join(CLI_RELATIVE).simplify_path(),
+			ProjectSettings.globalize_path("res://" + CLI_RELATIVE)]:
+		if FileAccess.file_exists(path):
+			return path
+	return ""
+
+
+static func collection_mods(bytes: PackedByteArray) -> PackedStringArray:
+	var out := PackedStringArray()
+	if bytes.size() < 16:
+		return out
+	var offset := bytes.decode_u32(8)
+	var size := bytes.decode_u32(12)
+	if offset + size > bytes.size():
+		return out
+	var json := JSON.new()
+	if json.parse(bytes.slice(offset, offset + size).get_string_from_utf8()) != OK \
+			or typeof(json.data) != TYPE_DICTIONARY:
+		return out
+	for m: Variant in (json.data as Dictionary).get("mods", []):
+		out.append(String(m))
+	return out
+
+
+static func _newest(names: PackedStringArray, prefix: String) -> String:
+	var best := ""
+	for n in names:
+		if n.begins_with(prefix) and n.naturalnocasecmp_to(best) > 0:
+			best = n
+	return best
+
+
+static func collections(dir: String) -> Dictionary:
+	var out := {}
+	if not DirAccess.dir_exists_absolute(dir):
+		return out
+	for folder in DirAccess.get_directories_at(dir):
+		for file in DirAccess.get_files_at(dir.path_join(folder)):
+			if not file.ends_with(".fbcollection"):
+				continue
+			var path := dir.path_join(folder).path_join(file)
+			var bytes := FileAccess.get_file_as_bytes(path)
+			var mods := PackedStringArray()
+			var missing := 0
+			for m in collection_mods(bytes):
+				mods.append(folder.path_join(m))
+				if not FileAccess.file_exists(dir.path_join(folder).path_join(m)):
+					missing += 1
+			if mods.is_empty():
+				continue
+			var title := file.get_basename()
+			var found := {"mods": mods, "missing": missing, "version": _collection_version(bytes),
+				"time": FileAccess.get_modified_time(path)}
+			if not out.has(title) or _better(found, out[title]):
+				out[title] = found
+	return out
+
+
+static func _better(a: Dictionary, b: Dictionary) -> bool:
+	if (int(a["missing"]) == 0) != (int(b["missing"]) == 0):
+		return int(a["missing"]) == 0
+	var order := String(a["version"]).naturalnocasecmp_to(String(b["version"]))
+	return order > 0 if order != 0 else int(a["time"]) > int(b["time"])
+
+
+static func _collection_version(bytes: PackedByteArray) -> String:
+	var json := JSON.new()
+	var text := bytes.slice(bytes.decode_u32(8), bytes.decode_u32(8) + bytes.decode_u32(12))
+	if json.parse(text.get_string_from_utf8()) != OK or typeof(json.data) != TYPE_DICTIONARY:
+		return ""
+	return String((json.data as Dictionary).get("version", ""))
+
+
+static func preset_mods(preset: String, dir: String) -> Dictionary:
+	var mods := PackedStringArray()
+	if not DirAccess.dir_exists_absolute(dir):
+		return {"mods": mods, "reason": "KYBER's Mods folder wasn't found."}
+	if preset == PRESET_BF_PLUS:
+		var packs := collections(dir)
+		if not packs.has("Battlefront Plus"):
+			return {"mods": mods, "reason": "Battlefront+ isn't downloaded in KYBER yet."}
+		mods = packs["Battlefront Plus"]["mods"]
+	else:
+		var files := DirAccess.get_files_at(dir)
+		for prefix in ["IOI - Instant Online Improvements", "IOI Collection-CompatibilityPatch"]:
+			var found := _newest(files, prefix)
+			if found.is_empty():
+				return {"mods": PackedStringArray(), "reason": "The IOI mod isn't downloaded in KYBER yet."}
+			mods.append(found)
+	for m in mods:
+		if not FileAccess.file_exists(dir.path_join(m)):
+			return {"mods": PackedStringArray(), "reason": "Mod file missing: %s" % m}
+	return {"mods": mods, "reason": ""}
+
+
+static func extra_choices(dir: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	if not DirAccess.dir_exists_absolute(dir):
+		return out
+	for title: String in collections(dir):
+		if title != "Battlefront Plus":
+			out.append(title)
+	for n in DirAccess.get_files_at(dir):
+		if n.ends_with(".fbmod") and not n.begins_with("IOI"):
+			out.append(n)
+	return out
+
+
+static func with_extras(mods: PackedStringArray, extras: PackedStringArray, dir: String) -> PackedStringArray:
+	var out := mods.duplicate()
+	var packs := collections(dir)
+	for choice in extras:
+		var members := PackedStringArray([choice])
+		if packs.has(choice):
+			members = packs[choice]["mods"]
+		for m in members:
+			var doubled := m.get_file().begins_with("IOI - Instant Online") and _has_ioi(out)
+			if not doubled and not out.has(m) and FileAccess.file_exists(dir.path_join(m)):
+				out.append(m)
+	return out
+
+
+static func _has_ioi(mods: PackedStringArray) -> bool:
+	for m in mods:
+		if m.get_file().begins_with("IOI - Instant Online"):
+			return true
+	return false
+
+
+static func server_args(raw_mods_path: String, password: String, game_path := "") -> PackedStringArray:
+	var args := PackedStringArray(["start_server", "--no-dedicated",
+		"--server-name", SERVER_NAME, "--server-password", password,
+		"--max-players", str(MAX_PLAYERS), "--mode", FIRST_MODE, "--map", FIRST_LEVEL,
+		"--raw-mods", raw_mods_path])
+	if not game_path.is_empty():
+		args.append_array(PackedStringArray(["--game-path", game_path]))
+	return args
+
+
+const KYBER_GAME_EXE := "kyber_" + GAME_EXE
+
+
+static func game_path_in_log(log_text: String) -> String:
+	const MARK := "Game path: "
+	var at := log_text.rfind(KYBER_GAME_EXE)
+	if at < 0:
+		return ""
+	var begin := log_text.rfind(MARK, at)
+	if begin < 0 or log_text.substr(begin, at - begin).contains("\n"):
+		return ""
+	begin += MARK.length()
+	return log_text.substr(begin, at - begin) + KYBER_GAME_EXE
+
+
+static func kyber_game_path() -> String:
+	var found := game_path_in_log(FileAccess.get_file_as_string(
+		OS.get_environment("APPDATA").path_join("ArmchairDevelopers/Kyber/Launcher/log.txt")))
+	if not FileAccess.file_exists(found):
+		var out: Array = []
+		OS.execute("reg", ["query", "HKLM\\SOFTWARE\\WOW6432Node\\EA Games\\STAR WARS Battlefront II",
+			"/v", "Install Dir"], out)
+		var text := "" if out.is_empty() else String(out[0])
+		var at := text.find("REG_SZ")
+		if at >= 0:
+			found = text.substr(at + 6).get_slice("\n", 0).strip_edges().path_join(KYBER_GAME_EXE)
+	return found.replace("\\", "/") if FileAccess.file_exists(found) else ""
+
+
+static func random_password() -> String:
+	const LETTERS := "abcdefghjkmnpqrstuvwxyz23456789"
+	var out := ""
+	for i in 6:
+		out += LETTERS[randi() % LETTERS.length()]
+	return out
+
+
+static func game_running() -> bool:
+	return running_images().contains(GAME_EXE)
+
+
+static func running_images() -> String:
+	var out: Array = []
+	OS.execute("tasklist", ["/NH", "/FO", "CSV"], out, false)
+	return "" if out.is_empty() else String(out[0]).to_lower()
+
+
+static func close_stale_cli() -> bool:
+	if not running_images().contains("kyber_cli.exe"):
+		return false
+	OS.execute("taskkill", ["/F", "/IM", "kyber_cli.exe"])
+	OS.delay_msec(1500)
+	return true
+
+
+static func cli_outdated(cli: String) -> bool:
+	var launcher := KyberPluginInstaller.configured_launcher_path()
+	if launcher.is_empty():
+		launcher = KyberPluginInstaller.detect_launcher()
+	var library := launcher.get_base_dir().path_join("rust_lib.dll")
+	var mine := cli.get_base_dir().path_join("rust_lib.dll")
+	if not FileAccess.file_exists(library) or not FileAccess.file_exists(mine):
+		return false
+	return FileAccess.get_modified_time(library) - FileAccess.get_modified_time(mine) > 3 * 86400
+
+
+static func free_log_path() -> String:
+	if FileAccess.file_exists(CLI_LOG) and DirAccess.remove_absolute(CLI_LOG) != OK:
+		return "user://logs/kyber_cli_%d.log" % int(Time.get_unix_time_from_system())
+	return CLI_LOG
+
+
+const CLI_LOG := "user://logs/kyber_cli.log"
+
+
+static func host_script(cli: String, args: PackedStringArray, env: Dictionary, log_path: String) -> String:
+	var lines := PackedStringArray(["@echo off", "chcp 65001 >nul"])
+	for key: String in env:
+		lines.append('set "%s=%s"' % [key, String(env[key]).replace("%", "%%")])
+	var command := '"%s"' % cli.replace("%", "%%")
+	for arg in args:
+		command += ' "%s"' % arg.replace("%", "%%")
+	lines.append('%s > "%s" 2>&1' % [command, log_path.replace("%", "%%")])
+	return "\r\n".join(lines) + "\r\n"
+
+
+static func spawn(cli: String, args: PackedStringArray, env: Dictionary, log_path := CLI_LOG) -> int:
+	DirAccess.make_dir_recursive_absolute("user://logs")
+	var file := FileAccess.open("user://gc_host.cmd", FileAccess.WRITE)
+	if file == null:
+		return -1
+	file.store_string(host_script(cli.replace("/", "\\"), args, env,
+		ProjectSettings.globalize_path(log_path)))
+	file.close()
+	return OS.create_process("cmd.exe", ["/c", ProjectSettings.globalize_path("user://gc_host.cmd")])
+
+
+static func clean_password(text: String) -> String:
+	var out := ""
+	for c in text:
+		if (c >= "a" and c <= "z") or (c >= "A" and c <= "Z") or (c >= "0" and c <= "9"):
+			out += c
+	return out
+
+
+static func start(cli: String, preset: String, extras: PackedStringArray, password: String) -> Dictionary:
+	if not FileAccess.file_exists(cli):
+		return {"ok": false, "reason": "kyber_cli.exe not found."}
+	password = clean_password(password)
+	if password.is_empty():
+		return {"ok": false, "reason": "Set a server password (letters and numbers)."}
+	if game_running():
+		return {"ok": false, "reason": "Close Battlefront II first."}
+	if close_stale_cli():
+		GcLog.note("kyber", "closed a kyber_cli left over from an earlier server")
+	var dir := mods_dir()
+	var picked := preset_mods(preset, dir)
+	if String(picked["reason"]) != "":
+		var other := PRESET_IOI if preset == PRESET_BF_PLUS else PRESET_BF_PLUS
+		var usable := String(preset_mods(other, dir)["reason"]) == ""
+		return {"ok": false, "reason": "%s %s" % [picked["reason"],
+			"Or pick %s above." % ("IOI" if other == PRESET_IOI else "Battlefront+") if usable
+			else "Download Battlefront+ or IOI in the KYBER Launcher first."]}
+	var mods := with_extras(picked["mods"], extras, dir)
+	var built := KyberPluginInstaller.build_kbplugin(KyberPluginInstaller.kbplugin_path())
+	if not bool(built.get("ok", false)):
+		return {"ok": false, "reason": String(built.get("reason", "Couldn't package the plugin."))}
+	var raw := FileAccess.open("user://gc_rawmods.json", FileAccess.WRITE)
+	if raw == null:
+		return {"ok": false, "reason": "Couldn't write the mod list."}
+	raw.store_string(JSON.stringify({"basePath": dir, "modPaths": Array(mods)}))
+	raw.close()
+	if KyberPluginInstaller.kyber_running():
+		KyberPluginInstaller.close_kyber()
+		OS.delay_msec(2000)
+	var game_path := kyber_game_path()
+	if game_path.is_empty():
+		return {"ok": false, "reason": "Launch the game from the KYBER Launcher once, then try again."}
+	var log_path := free_log_path()
+	var pid := spawn(cli, server_args(ProjectSettings.globalize_path("user://gc_rawmods.json"),
+			password, game_path), {
+		"KYBER_BYPASS_DOCKER_I_REALLY_KNOW_WHAT_I_AM_DOING": "1",
+		"KYBER_LOG_LEVEL": "debug",
+		"KYBER_SERVER_PLUGINS_PATH": KyberPluginInstaller.plugin_dir(),
+	}, log_path)
+	if pid <= 0:
+		return {"ok": false, "reason": "kyber_cli didn't start."}
+	return {"ok": true, "pid": pid, "log": log_path,
+		"reason": "Starting Battlefront II with %d mod(s)." % mods.size()}

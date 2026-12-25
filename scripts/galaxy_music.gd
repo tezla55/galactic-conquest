@@ -1,16 +1,11 @@
 class_name GalaxyMusic
 extends Node
 
-## Loops sound/galaxy_map_music.wav under the interface: a second player starts the track
-## from the top while the first is still playing its tail, and the two are cross-faded with
-## an **equal-power** curve (cos/sin, not a linear dB ramp — that dips to near-silence at
-## the midpoint and sounds like a gap) so the loop is genuinely seamless. Also ducks to
-## silence while a battle is running or the window is unfocused.
 
 const STREAM_PATH := "res://sound/galaxy_map_music.wav"
-const XFADE := 4.5           ## seconds the tail and the fresh top play over each other
-const DUCK_IN := 0.7          ## seconds to fade the music back up (window focus / battle end)
-const DUCK_OUT := 1.8         ## seconds to fade it down (window unfocused / battle start)
+const XFADE := 4.5
+const DUCK_IN := 0.7
+const DUCK_OUT := 1.8
 const MUSIC_DB := -9.0
 const SILENT_DB := -62.0
 
@@ -19,9 +14,9 @@ var _b: AudioStreamPlayer
 var _active: AudioStreamPlayer
 var _idle: AudioStreamPlayer
 var _len := 0.0
-var _xfade_t := -1.0         ## >= 0 while a crossfade is in progress
-var _duck := 1.0            ## 1 = full music, ~0 = silent (eased toward _want)
-var _want := 1.0            ## target for _duck: 1 play, 0 stop
+var _xfade_t := -1.0
+var _duck := 1.0
+var _want := 1.0
 var _started := false
 
 
@@ -43,11 +38,12 @@ func _make_player(s: AudioStream) -> AudioStreamPlayer:
 	p.stream = s
 	p.bus = "Master"
 	p.volume_db = SILENT_DB
+	if OS.has_feature("web"):
+		p.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	add_child(p)
 	return p
 
 
-## Begin (or resume) the loop from the top.
 func start() -> void:
 	if _active == null or _started:
 		return
@@ -57,7 +53,6 @@ func start() -> void:
 	_active.play(0.0)
 
 
-## on = play the interface music; off = fade to silence (battle running / window unfocused).
 func set_playing(on: bool) -> void:
 	_want = 1.0 if on else 0.0
 
@@ -68,7 +63,6 @@ func _process(delta: float) -> void:
 	var ramp := DUCK_IN if _want > _duck else DUCK_OUT
 	_duck = move_toward(_duck, _want, delta / ramp)
 
-	# Fully faded out → pause both players so nothing decodes during a long match.
 	if _duck <= 0.001:
 		_active.stream_paused = true
 		_idle.stream_paused = true
@@ -88,7 +82,6 @@ func _process(delta: float) -> void:
 	if _xfade_t >= 0.0:
 		_xfade_t += delta
 		var k := clampf(_xfade_t / XFADE, 0.0, 1.0)
-		# Equal-power: gains sum to constant perceived loudness — no dip at the midpoint.
 		active_base = MUSIC_DB + linear_to_db(maxf(cos(k * PI * 0.5), 0.0001))
 		idle_base = MUSIC_DB + linear_to_db(maxf(sin(k * PI * 0.5), 0.0001))
 		if k >= 1.0:

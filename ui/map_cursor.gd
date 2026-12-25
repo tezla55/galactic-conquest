@@ -1,17 +1,10 @@
 class_name MapCursor
 extends RefCounted
 
-## Directional planet-to-planet navigation for the gamepad/keyboard map cursor. Pure and
-## deterministic: give it a dictionary of id -> 2D map position and a direction, and it
-## returns the next world. No Node, no screen projection, no camera.
-##
-## Positions are **world-plane** positions (x/y of each planet's layout position), not
-## screen pixels. That keeps navigation stable at every zoom level: a high zoom can move
-## the camera without changing which world is "to the right" of the current one.
 
-const CONE_DOT := 0.25       ## prefer a candidate at most ~75 degrees off the stick
-const HALF_PLANE_DOT := 0.0  ## fallback: anything in front of the stick
-const ANGLE_TIE := 0.05      ## radians (~3 degrees): within this, the nearer world wins
+const CONE_DOT := 0.25
+const HALF_PLANE_DOT := 0.0
+const ANGLE_TIE := 0.05
 
 var current_id: StringName = &""
 
@@ -27,8 +20,6 @@ func step(positions: Dictionary, direction: Vector2) -> StringName:
 	return current_id
 
 
-## Pure form used by tests and by `step`. Returns `current_id` when there is nowhere
-## better to go.
 static func next_id(positions: Dictionary, current_id: StringName, direction: Vector2) -> StringName:
 	if positions.is_empty():
 		return current_id
@@ -46,6 +37,41 @@ static func next_id(positions: Dictionary, current_id: StringName, direction: Ve
 	return found if found != &"" else current_id
 
 
+static func next_adjacent(positions: Dictionary, current_id: StringName, direction: Vector2) -> StringName:
+	if not positions.has(current_id):
+		return next_id(positions, current_id, direction)
+	var dir := direction.normalized()
+	if dir.is_zero_approx():
+		return current_id
+	var axes: Array[Vector2] = [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN,
+		Vector2(-1, -1).normalized(), Vector2(1, -1).normalized(), Vector2(-1, 1).normalized(), Vector2(1, 1).normalized()]
+	var origin: Vector2 = positions[current_id]
+	var neighbours: Array = []
+	for key in positions:
+		if key != current_id and ((positions[key] as Vector2) - origin).length_squared() >= 0.0001:
+			neighbours.append(key)
+	var owner_of := {}
+	var placed := {}
+	for pass_axes in [range(0, 4), range(4, 8)]:
+		var pairs: Array = []
+		for key in neighbours:
+			if placed.has(key):
+				continue
+			var heading: Vector2 = ((positions[key] as Vector2) - origin).normalized()
+			for i in pass_axes:
+				pairs.append([acos(clampf(heading.dot(axes[i]), -1.0, 1.0)), String(key), i])
+		pairs.sort()
+		for pair in pairs:
+			if placed.has(StringName(pair[1])) or owner_of.has(pair[2]):
+				continue
+			owner_of[pair[2]] = StringName(pair[1])
+			placed[StringName(pair[1])] = true
+	for i in axes.size():
+		if axes[i].dot(dir) > 0.99 and owner_of.has(i):
+			return owner_of[i]
+	return next_id(positions, current_id, direction)
+
+
 static func _best_in_cone(positions: Dictionary, current_id: StringName, origin: Vector2,
 		dir: Vector2, minimum_dot: float) -> StringName:
 	var best: StringName = &""
@@ -61,9 +87,6 @@ static func _best_in_cone(positions: Dictionary, current_id: StringName, origin:
 		var dot := delta.normalized().dot(dir)
 		if dot < minimum_dot:
 			continue
-		# Direction decides: the candidate closest to the exact angle of the stick wins, so
-		# pushing straight at a world selects it even when a nearer one sits 45 degrees off.
-		# Distance only breaks a (near-)tie between candidates in the same direction.
 		var angle := acos(clampf(dot, -1.0, 1.0))
 		var better := false
 		if angle < best_angle - ANGLE_TIE:

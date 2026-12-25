@@ -1,0 +1,650 @@
+[
+  {
+    "mode": "PlanetaryBattles",
+    "map": "S5_1/Levels/MP/Geonosis_01/Geonosis_01"
+  },
+  {
+    "mode": "PlanetaryBattles",
+    "map": "Levels/MP/Kamino_01/Kamino_01"
+  },
+  {
+    "mode": "PlanetaryBattles",
+    "map": "Levels/MP/Naboo_01/Naboo_01"
+  },
+  {
+    "mode": "PlanetaryBattles",
+    "map": "Levels/MP/Kashyyyk_01/Kashyyyk_01"
+  },
+  {
+    "mode": "PlanetaryBattles",
+    "map": "Levels/MP/Tatooine_01/Tatooine_01"
+  },
+  {
+    "mode": "PlanetaryBattles",
+    "map": "Levels/MP/Yavin_01/Yavin_01"
+  },
+  {
+    "mode": "PlanetaryBattles",
+    "map": "Levels/MP/Hoth_01/Hoth_01"
+  },
+  {
+    "mode": "PlanetaryBattles",
+    "map": "Levels/MP/Endor_01/Endor_01"
+  },
+  {
+    "mode": "PlanetaryBattles",
+    "map": "Levels/MP/DeathStar02_01/DeathStar02_01"
+  },
+  {
+    "mode": "PlanetaryBattles",
+    "map": "Levels/MP/Takodana_01/Takodana_01"
+  },
+  {
+    "mode": "PlanetaryBattles",
+    "map": "Levels/MP/StarKiller_01/StarKiller_01"
+  },
+  {
+    "mode": "PlanetaryBattles",
+    "map": "S1/Levels/Crait_01/Crait_01"
+  },
+  {
+    "mode": "Mode1",
+    "map": "S6_2/Geonosis_02/Levels/Geonosis_02/Geonosis_02"
+  },
+  {
+    "mode": "Mode1",
+    "map": "S7_1/Levels/Kamino_03/Kamino_03"
+  },
+  {
+    "mode": "Mode1",
+    "map": "S7_2/Levels/Naboo_03/Naboo_03"
+  },
+  {
+    "mode": "Mode1",
+    "map": "S7/Levels/Kashyyyk_02/Kashyyyk_02"
+  },
+  {
+    "mode": "Mode1",
+    "map": "S8/Felucia/Levels/MP/Felucia_01/Felucia_01"
+  },
+  {
+    "mode": "Mode1",
+    "map": "S9_3/Scarif/Levels/MP/Scarif_02/Scarif_02"
+  },
+  {
+    "mode": "Mode1",
+    "map": "S9_3/Tatooine_02/Tatooine_02"
+  },
+  {
+    "mode": "Mode1",
+    "map": "Levels/MP/Yavin_01/Yavin_01"
+  },
+  {
+    "mode": "Mode1",
+    "map": "S9_3/Hoth_02/Hoth_02"
+  },
+  {
+    "mode": "Mode1",
+    "map": "Levels/MP/DeathStar02_01/DeathStar02_01"
+  },
+  {
+    "mode": "Mode1",
+    "map": "S9/Jakku_02/Jakku_02"
+  },
+  {
+    "mode": "Mode1",
+    "map": "S9/Takodana_02/Takodana_02"
+  },
+  {
+    "mode": "Mode1",
+    "map": "S9/Paintball/Levels/MP/Paintball_01/Paintball_01"
+  },
+  {
+    "mode": "SpaceBattle",
+    "map": "Levels/Space/SB_DroidBattleShip_01/SB_DroidBattleShip_01"
+  },
+  {
+    "mode": "SpaceBattle",
+    "map": "Levels/Space/SB_Kamino_01/SB_Kamino_01"
+  },
+  {
+    "mode": "SpaceBattle",
+    "map": "Levels/Space/SB_Fondor_01/SB_Fondor_01"
+  },
+  {
+    "mode": "SpaceBattle",
+    "map": "Levels/Space/SB_Endor_01/SB_Endor_01"
+  },
+  {
+    "mode": "SpaceBattle",
+    "map": "Levels/Space/SB_Resurgent_01/SB_Resurgent_01"
+  },
+  {
+    "mode": "SpaceBattle",
+    "map": "S1/Levels/Space/SB_SpaceBear_01/SB_SpaceBear_01"
+  },
+  {
+    "mode": "Mode3",
+    "map": "S2_1/Levels/Endor_02/Endor_02"
+  },
+  {
+    "mode": "Mode3",
+    "map": "S8_1/Endor_04/Endor_04"
+  },
+  {
+    "mode": "ModeC",
+    "map": "Levels/MP/Tatooine_01/Tatooine_01"
+  },
+  {
+    "mode": "ModeC",
+    "map": "Levels/MP/Yavin_01/Yavin_01"
+  },
+  {
+    "mode": "ModeC",
+    "map": "S2/Levels/CloudCity_01/CloudCity_01"
+  },
+  {
+    "mode": "PlanetaryMissions",
+    "map": "Levels/MP/Kamino_01/Kamino_01"
+  },
+  {
+    "mode": "PlanetaryMissions",
+    "map": "Levels/MP/Naboo_01/Naboo_01"
+  },
+  {
+    "mode": "PlanetaryMissions",
+    "map": "Levels/MP/Kashyyyk_01/Kashyyyk_01"
+  },
+  {
+    "mode": "PlanetaryMissions",
+    "map": "Levels/MP/Tatooine_01/Tatooine_01"
+  },
+  {
+    "mode": "PlanetaryMissions",
+    "map": "Levels/MP/Yavin_01/Yavin_01"
+  },
+  {
+    "mode": "PlanetaryMissions",
+    "map": "Levels/MP/Hoth_01/Hoth_01"
+  },
+  {
+    "mode": "PlanetaryMissions",
+    "map": "Levels/MP/Endor_01/Endor_01"
+  },
+  {
+    "mode": "PlanetaryMissions",
+    "map": "Levels/MP/DeathStar02_01/DeathStar02_01"
+  },
+  {
+    "mode": "PlanetaryMissions",
+    "map": "Levels/MP/Jakku_01/Jakku_01"
+  },
+  {
+    "mode": "PlanetaryMissions",
+    "map": "Levels/MP/Takodana_01/Takodana_01"
+  },
+  {
+    "mode": "PlanetaryMissions",
+    "map": "Levels/MP/StarKiller_01/StarKiller_01"
+  },
+  {
+    "mode": "PlanetaryMissions",
+    "map": "S1/Levels/Crait_01/Crait_01"
+  },
+  {
+    "mode": "Mode5",
+    "map": "S3/Levels/Kessel_01/Kessel_01"
+  },
+  {
+    "mode": "Mode5",
+    "map": "S2_2/Levels/JabbasPalace_01/JabbasPalace_01"
+  },
+  {
+    "mode": "Blast",
+    "map": "S5_1/Levels/MP/Geonosis_01/Geonosis_01"
+  },
+  {
+    "mode": "Blast",
+    "map": "Levels/MP/Kamino_01/Kamino_01"
+  },
+  {
+    "mode": "Blast",
+    "map": "Levels/MP/Naboo_01/Naboo_01"
+  },
+  {
+    "mode": "Blast",
+    "map": "Levels/MP/Naboo_02/Naboo_02"
+  },
+  {
+    "mode": "Blast",
+    "map": "Levels/MP/Kashyyyk_01/Kashyyyk_01"
+  },
+  {
+    "mode": "Blast",
+    "map": "S3/Levels/Kessel_01/Kessel_01"
+  },
+  {
+    "mode": "Blast",
+    "map": "Levels/MP/Tatooine_01/Tatooine_01"
+  },
+  {
+    "mode": "Blast",
+    "map": "Levels/MP/Yavin_01/Yavin_01"
+  },
+  {
+    "mode": "Blast",
+    "map": "Levels/MP/Hoth_01/Hoth_01"
+  },
+  {
+    "mode": "Blast",
+    "map": "S2/Levels/CloudCity_01/CloudCity_01"
+  },
+  {
+    "mode": "Blast",
+    "map": "S2_2/Levels/JabbasPalace_01/JabbasPalace_01"
+  },
+  {
+    "mode": "Blast",
+    "map": "Levels/MP/Endor_01/Endor_01"
+  },
+  {
+    "mode": "Blast",
+    "map": "S2_1/Levels/Endor_02/Endor_02"
+  },
+  {
+    "mode": "Blast",
+    "map": "Levels/MP/DeathStar02_01/DeathStar02_01"
+  },
+  {
+    "mode": "Blast",
+    "map": "Levels/MP/Jakku_01/Jakku_01"
+  },
+  {
+    "mode": "Blast",
+    "map": "Levels/MP/Takodana_01/Takodana_01"
+  },
+  {
+    "mode": "Blast",
+    "map": "Levels/MP/StarKiller_01/StarKiller_01"
+  },
+  {
+    "mode": "Blast",
+    "map": "S1/Levels/Crait_01/Crait_01"
+  },
+  {
+    "mode": "HeroesVersusVillains",
+    "map": "S5_1/Levels/MP/Geonosis_01/Geonosis_01"
+  },
+  {
+    "mode": "HeroesVersusVillains",
+    "map": "Levels/MP/Kamino_01/Kamino_01"
+  },
+  {
+    "mode": "HeroesVersusVillains",
+    "map": "Levels/MP/Naboo_02/Naboo_02"
+  },
+  {
+    "mode": "HeroesVersusVillains",
+    "map": "Levels/MP/Kashyyyk_01/Kashyyyk_01"
+  },
+  {
+    "mode": "HeroesVersusVillains",
+    "map": "S8/Felucia/Levels/MP/Felucia_01/Felucia_01"
+  },
+  {
+    "mode": "HeroesVersusVillains",
+    "map": "S7_2/Levels/Naboo_03/Naboo_03"
+  },
+  {
+    "mode": "HeroesVersusVillains",
+    "map": "S6_2/Geonosis_02/Levels/Geonosis_02/Geonosis_02"
+  },
+  {
+    "mode": "HeroesVersusVillains",
+    "map": "S3/Levels/Kessel_01/Kessel_01"
+  },
+  {
+    "mode": "HeroesVersusVillains",
+    "map": "S9_3/Scarif/Levels/MP/Scarif_02/Scarif_02"
+  },
+  {
+    "mode": "HeroesVersusVillains",
+    "map": "Levels/MP/Tatooine_01/Tatooine_01"
+  },
+  {
+    "mode": "HeroesVersusVillains",
+    "map": "Levels/MP/Yavin_01/Yavin_01"
+  },
+  {
+    "mode": "HeroesVersusVillains",
+    "map": "Levels/MP/Hoth_01/Hoth_01"
+  },
+  {
+    "mode": "HeroesVersusVillains",
+    "map": "S2/Levels/CloudCity_01/CloudCity_01"
+  },
+  {
+    "mode": "HeroesVersusVillains",
+    "map": "S2_2/Levels/JabbasPalace_01/JabbasPalace_01"
+  },
+  {
+    "mode": "HeroesVersusVillains",
+    "map": "Levels/MP/Endor_01/Endor_01"
+  },
+  {
+    "mode": "HeroesVersusVillains",
+    "map": "Levels/MP/DeathStar02_01/DeathStar02_01"
+  },
+  {
+    "mode": "HeroesVersusVillains",
+    "map": "Levels/MP/Jakku_01/Jakku_01"
+  },
+  {
+    "mode": "HeroesVersusVillains",
+    "map": "Levels/MP/Takodana_01/Takodana_01"
+  },
+  {
+    "mode": "HeroesVersusVillains",
+    "map": "Levels/MP/StarKiller_01/StarKiller_01"
+  },
+  {
+    "mode": "HeroesVersusVillains",
+    "map": "S9_3/Crait/Crait_02"
+  },
+  {
+    "mode": "HeroesVersusVillains",
+    "map": "S9/Paintball/Levels/MP/Paintball_01/Paintball_01"
+  },
+  {
+    "mode": "HeroesVersusVillains",
+    "map": "S9/Takodana_02/Takodana_02"
+  },
+  {
+    "mode": "HeroesVersusVillains",
+    "map": "S9/Jakku_02/Jakku_02"
+  },
+  {
+    "mode": "Mode7",
+    "map": "Levels/Space/SB_DroidBattleShip_01/SB_DroidBattleShip_01"
+  },
+  {
+    "mode": "Mode7",
+    "map": "Levels/Space/SB_Kamino_01/SB_Kamino_01"
+  },
+  {
+    "mode": "Mode7",
+    "map": "Levels/Space/SB_Fondor_01/SB_Fondor_01"
+  },
+  {
+    "mode": "Mode7",
+    "map": "Levels/Space/SB_Endor_01/SB_Endor_01"
+  },
+  {
+    "mode": "Mode7",
+    "map": "Levels/Space/SB_Resurgent_01/SB_Resurgent_01"
+  },
+  {
+    "mode": "Mode7",
+    "map": "S1/Levels/Space/SB_SpaceBear_01/SB_SpaceBear_01"
+  },
+  {
+    "mode": "Mode9",
+    "map": "S5_1/Levels/MP/Geonosis_01/Geonosis_01"
+  },
+  {
+    "mode": "Mode9",
+    "map": "Levels/MP/Kamino_01/Kamino_01"
+  },
+  {
+    "mode": "Mode9",
+    "map": "S7_2/Levels/Naboo_03/Naboo_03"
+  },
+  {
+    "mode": "Mode9",
+    "map": "S7/Levels/Kashyyyk_02/Kashyyyk_02"
+  },
+  {
+    "mode": "Mode9",
+    "map": "S8/Felucia/Levels/MP/Felucia_01/Felucia_01"
+  },
+  {
+    "mode": "Mode9",
+    "map": "S7_1/Levels/Kamino_03/Kamino_03"
+  },
+  {
+    "mode": "Mode9",
+    "map": "S6_2/Geonosis_02/Levels/Geonosis_02/Geonosis_02"
+  },
+  {
+    "mode": "Mode9",
+    "map": "S3/Levels/Kessel_01/Kessel_01"
+  },
+  {
+    "mode": "Mode9",
+    "map": "S9_3/Scarif/Levels/MP/Scarif_02/Scarif_02"
+  },
+  {
+    "mode": "Mode9",
+    "map": "Levels/MP/Tatooine_01/Tatooine_01"
+  },
+  {
+    "mode": "Mode9",
+    "map": "Levels/MP/Yavin_01/Yavin_01"
+  },
+  {
+    "mode": "Mode9",
+    "map": "Levels/MP/Hoth_01/Hoth_01"
+  },
+  {
+    "mode": "Mode9",
+    "map": "S2_2/Levels/JabbasPalace_01/JabbasPalace_01"
+  },
+  {
+    "mode": "Mode9",
+    "map": "Levels/MP/Endor_01/Endor_01"
+  },
+  {
+    "mode": "Mode9",
+    "map": "Levels/MP/DeathStar02_01/DeathStar02_01"
+  },
+  {
+    "mode": "Mode9",
+    "map": "S9/Jakku_02/Jakku_02"
+  },
+  {
+    "mode": "Mode9",
+    "map": "S9/Takodana_02/Takodana_02"
+  },
+  {
+    "mode": "Mode9",
+    "map": "S9/StarKiller_02/StarKiller_02"
+  },
+  {
+    "mode": "Mode9",
+    "map": "S9/Paintball/Levels/MP/Paintball_01/Paintball_01"
+  },
+  {
+    "mode": "Mode9",
+    "map": "S9_3/COOP_NT_MC85/COOP_NT_MC85"
+  },
+  {
+    "mode": "Mode9",
+    "map": "S9_3/COOP_NT_FOSD/COOP_NT_FOSD"
+  },
+  {
+    "mode": "ModeDefend",
+    "map": "S5_1/Levels/MP/Geonosis_01/Geonosis_01"
+  },
+  {
+    "mode": "ModeDefend",
+    "map": "Levels/MP/Kamino_01/Kamino_01"
+  },
+  {
+    "mode": "ModeDefend",
+    "map": "S7_2/Levels/Naboo_03/Naboo_03"
+  },
+  {
+    "mode": "ModeDefend",
+    "map": "S7/Levels/Kashyyyk_02/Kashyyyk_02"
+  },
+  {
+    "mode": "ModeDefend",
+    "map": "S8/Felucia/Levels/MP/Felucia_01/Felucia_01"
+  },
+  {
+    "mode": "ModeDefend",
+    "map": "S7_1/Levels/Kamino_03/Kamino_03"
+  },
+  {
+    "mode": "ModeDefend",
+    "map": "S6_2/Geonosis_02/Levels/Geonosis_02/Geonosis_02"
+  },
+  {
+    "mode": "ModeDefend",
+    "map": "S3/Levels/Kessel_01/Kessel_01"
+  },
+  {
+    "mode": "ModeDefend",
+    "map": "S9_3/Scarif/Levels/MP/Scarif_02/Scarif_02"
+  },
+  {
+    "mode": "ModeDefend",
+    "map": "Levels/MP/Tatooine_01/Tatooine_01"
+  },
+  {
+    "mode": "ModeDefend",
+    "map": "Levels/MP/Yavin_01/Yavin_01"
+  },
+  {
+    "mode": "ModeDefend",
+    "map": "Levels/MP/Hoth_01/Hoth_01"
+  },
+  {
+    "mode": "ModeDefend",
+    "map": "S2_2/Levels/JabbasPalace_01/JabbasPalace_01"
+  },
+  {
+    "mode": "ModeDefend",
+    "map": "Levels/MP/Endor_01/Endor_01"
+  },
+  {
+    "mode": "ModeDefend",
+    "map": "Levels/MP/DeathStar02_01/DeathStar02_01"
+  },
+  {
+    "mode": "ModeDefend",
+    "map": "S9/Jakku_02/Jakku_02"
+  },
+  {
+    "mode": "ModeDefend",
+    "map": "S9/Takodana_02/Takodana_02"
+  },
+  {
+    "mode": "ModeDefend",
+    "map": "S9/StarKiller_02/StarKiller_02"
+  },
+  {
+    "mode": "ModeDefend",
+    "map": "S9/Paintball/Levels/MP/Paintball_01/Paintball_01"
+  },
+  {
+    "mode": "ModeDefend",
+    "map": "S9_3/COOP_NT_MC85/COOP_NT_MC85"
+  },
+  {
+    "mode": "ModeDefend",
+    "map": "S9_3/COOP_NT_FOSD/COOP_NT_FOSD"
+  },
+  {
+    "mode": "Mode6",
+    "map": "S5_1/Levels/MP/Geonosis_01/Geonosis_01"
+  },
+  {
+    "mode": "Mode6",
+    "map": "Levels/MP/Kamino_01/Kamino_01"
+  },
+  {
+    "mode": "Mode6",
+    "map": "Levels/MP/Naboo_02/Naboo_02"
+  },
+  {
+    "mode": "Mode6",
+    "map": "Levels/MP/Kashyyyk_01/Kashyyyk_01"
+  },
+  {
+    "mode": "Mode6",
+    "map": "S8/Felucia/Levels/MP/Felucia_01/Felucia_01"
+  },
+  {
+    "mode": "Mode6",
+    "map": "S7_2/Levels/Naboo_03/Naboo_03"
+  },
+  {
+    "mode": "Mode6",
+    "map": "S6_2/Geonosis_02/Levels/Geonosis_02/Geonosis_02"
+  },
+  {
+    "mode": "Mode6",
+    "map": "S3/Levels/Kessel_01/Kessel_01"
+  },
+  {
+    "mode": "Mode6",
+    "map": "S9_3/Scarif/Levels/MP/Scarif_02/Scarif_02"
+  },
+  {
+    "mode": "Mode6",
+    "map": "Levels/MP/Tatooine_01/Tatooine_01"
+  },
+  {
+    "mode": "Mode6",
+    "map": "Levels/MP/Yavin_01/Yavin_01"
+  },
+  {
+    "mode": "Mode6",
+    "map": "Levels/MP/Hoth_01/Hoth_01"
+  },
+  {
+    "mode": "Mode6",
+    "map": "S2/Levels/CloudCity_01/CloudCity_01"
+  },
+  {
+    "mode": "Mode6",
+    "map": "S2_2/Levels/JabbasPalace_01/JabbasPalace_01"
+  },
+  {
+    "mode": "Mode6",
+    "map": "Levels/MP/Endor_01/Endor_01"
+  },
+  {
+    "mode": "Mode6",
+    "map": "Levels/MP/DeathStar02_01/DeathStar02_01"
+  },
+  {
+    "mode": "Mode6",
+    "map": "Levels/MP/Jakku_01/Jakku_01"
+  },
+  {
+    "mode": "Mode6",
+    "map": "Levels/MP/Takodana_01/Takodana_01"
+  },
+  {
+    "mode": "Mode6",
+    "map": "Levels/MP/StarKiller_01/StarKiller_01"
+  },
+  {
+    "mode": "Mode6",
+    "map": "S9_3/Crait/Crait_02"
+  },
+  {
+    "mode": "Mode6",
+    "map": "S9/Paintball/Levels/MP/Paintball_01/Paintball_01"
+  },
+  {
+    "mode": "Mode6",
+    "map": "S9/Takodana_02/Takodana_02"
+  },
+  {
+    "mode": "Mode6",
+    "map": "S9/Jakku_02/Jakku_02"
+  }
+]

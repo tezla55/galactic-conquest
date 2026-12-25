@@ -143,7 +143,8 @@
       "y": 305,
       "connections": [
         "starkiller_base",
-        "jakku"
+        "jakku",
+        "jakku_takodana_space"
       ],
       "map_pool": [
         "coop_mc85_defend",
@@ -163,7 +164,8 @@
       "y": 555,
       "connections": [
         "jakku",
-        "takodana"
+        "takodana",
+        "starkiller_jakku_outer_space"
       ],
       "map_pool": [
         "coop_mc85_defend",
@@ -179,11 +181,12 @@
       "capturable": false,
       "income": 0,
       "garrison": 0,
-      "x": 110,
-      "y": 790,
+      "x": 300,
+      "y": 560,
       "connections": [
         "crait",
-        "jakku"
+        "jakku",
+        "takodana_crait_space"
       ],
       "map_pool": [
         "coop_mc85_defend",
@@ -203,7 +206,8 @@
       "y": 700,
       "connections": [
         "takodana",
-        "crait"
+        "crait",
+        "crait_jakku_space"
       ],
       "map_pool": [
         "coop_mc85_defend",

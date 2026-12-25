@@ -1,14 +1,6 @@
 class_name ControllerGlyphs
 extends RefCounted
 
-## Controller-agnostic action names -> the glyph that should be drawn for a given
-## controller family. Pure data/formatting: no Node, no textures, no input polling. The
-## actual drawing lives in ui/glyph_icon.gd; this class only answers "what should it look
-## like / say?" so it can be unit-tested headless.
-##
-## Style values deliberately mirror ControllerDevice.Family (GENERIC, XBOX_360, XBOX, PS4,
-## PS5) so "auto" is a no-op cast. A manual override exists for Steam Input / DS4Windows,
-## which commonly present a DualSense or DualShock 4 as an Xbox pad.
 
 enum Style { GENERIC, XBOX_360, XBOX, PS4, PS5 }
 enum Shape { CROSS, CIRCLE, SQUARE, TRIANGLE, LETTER, NUMBER }
@@ -30,15 +22,10 @@ const FACE_ACTIONS := [
 	ACTION_CONFIRM, ACTION_CANCEL, ACTION_WEST, ACTION_NORTH,
 ]
 
-## The game's neutral text colour. Glyph chips use it; face-button shapes use the
-## platform colours below where that family actually has them.
 const INK := Color("e4e4e6")
 const INK_DIM := Color("8a8a8d")
 const DARK_INK := Color("121214")
 
-## Authentic-ish face colours. PS4 and Xbox 360 glyphs are coloured on the real hardware;
-## PS5 and Xbox One/Series face buttons are monochrome. Keeping both lets a player switch
-## the override to whatever they are used to.
 const PS4_CROSS := Color("5aa9e6")
 const PS4_CIRCLE := Color("e05a5a")
 const PS4_SQUARE := Color("d97fb0")
@@ -166,8 +153,6 @@ static func face_color(style: int, action: String) -> Color:
 	return INK
 
 
-## Is the face glyph a filled badge with dark lettering (Xbox 360 / generic) rather than
-## an outlined mark (PS, Xbox One/Series)?
 static func filled_face(style: int) -> bool:
 	return style == Style.XBOX_360 or style == Style.GENERIC
 

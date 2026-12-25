@@ -1,85 +1,31 @@
 class_name GcNet
 extends RefCounted
 
-## Peer-to-peer link between two GC instances for online play. Two transports:
-##
-##  - **TCP** (the original path): the host listens, the joiner dials in directly. Needs the
-##    host's port forwarded or UPnP-mapped — see bridge/gc_upnp.gd.
-##  - **UDP hole punch** (`2026-09-22`, playtest 921: "I don't want users to have to download
-##    a program or mess with forwarding ports"): a fallback for when UPnP fails. Both sides
-##    learn their own public IP:port via a public STUN server (bridge/gc_stun.gd — no account,
-##    no infrastructure of ours), then the JOINER fires small `punch_hello` packets at the
-##    host's address; the HOST, the instant it sees one, now knows the joiner's real address
-##    too and starts answering with the same `hello` handshake the TCP path already sends.
-##    This is genuinely best-effort, not a guaranteed fix — see this file's own header note
-##    below for exactly which NAT types it can and can't get through. No relay/rendezvous
-##    server either way (see bridge/join_code.gd's header for why: no new infrastructure to
-##    run/pay for) — a real TURN-style relay remains the honest "always works" upgrade this
-##    project has deliberately not built.
-##
-## Same shape as KyberLink's own socket handling either way: `poll()` called every frame,
-## `_ingest(String)` / `_handle_message(Dictionary)` are the test seams (no real socket in
-## CI — see this file's own tests for what that means for the UDP path specifically).
-##
-## The HOST is the sole authority: only the host ever calls TurnResolver. It creates the
-## campaign (`state.two_player = true`, no AI, no starting bonus — a two-player campaign,
-## just played over a wire instead of a shared keyboard) once a client connects, and after
-## every change sends a full `{"type":"state","state":<GalaxyState.to_dict()>}` snapshot —
-## simplest possible protocol for a small, infrequently-changing state; no reason to diff
-## when the whole thing is a few KB and moves happen at human speed. The CLIENT never
-## mutates its own `state` from local input: every action becomes an
-## `{"type":"intent","action":{...}}` message using the exact same action-dict shape
-## AiCommander's own plan already does (`{"type":"move","fleet_id":,"dest":}`, `{"type":
-## "buy"}`, `{"type":"reinforce","fleet_id":}`, `{"type":"train","fleet_id":}`,
-## `{"type":"end_turn"}`, `{"type":"battle_result","victor":}`) — the host applies it
-## through the SAME TurnResolver entry points its own local player uses, so no new game
-## logic exists anywhere in this file. `hello` (host -> client, once) hands over which
-## faction the client is playing and the campaign's initial state in one message.
-##
-## **UDP hole-punch NAT coverage, honestly**: works whenever at least one side's own NAT is
-## "full cone" or "restricted cone" (the large majority of consumer home routers) — the
-## joiner's repeated `punch_hello` opens its own NAT's return path, and the host's own reply
-## the instant it sees one opens the host's. It CANNOT get through a "symmetric" NAT on
-## BOTH ends (each assigns a different external port per destination, so the address either
-## side discovered via STUN is never the one the other side's packets actually need), nor
-## CGNAT (the ISP's own NAT layer, common on mobile data and some ISPs, which no amount of
-## client-side punching can open). Those cases — same as a UPnP-incapable router — fall back
-## to the existing manual port-forward / VPN-mesh-tool guidance. This has NOT been verified
-## against two real home routers (no second real network to test against here) — the STUN
-## byte-level protocol is unit-tested to the letter of RFC 5389, but "does this actually get
-## a packet through your specific router" is inherently a live-network question.
-##
-## **Known gap, UDP path specifically**: unlike TCP, a dropped UDP link has no socket-level
-## "the peer is gone" signal — this only detects a failure to connect in the FIRST place
-## (the join-side punch timeout), not a mid-session silent drop. Ordinary traffic (state/
-## intent/error/hello) is sent twice back-to-back as a cheap loss mitigation and carries a
-## monotonic `_seq` the receiver dedupes against — not a full reliable-transport guarantee,
-## appropriate for this protocol's low frequency and idempotent full-state snapshots.
 
-signal peer_joined                          ## host: a client just connected
+signal peer_joined
 signal joined(host_faction: StringName, my_faction: StringName, campaign_id: StringName, initial_state: Dictionary)
 signal state_received(state_dict: Dictionary)
 signal intent_received(action: Dictionary)
-signal error_received(reason: String)       ## client: the host rejected the last intent
+signal error_received(reason: String)
 signal disconnected
-signal punch_progress(seconds_left: float)  ## client, UDP only: still trying, for a "still attempting…" UI
+signal punch_progress(seconds_left: float)
 
 enum Role { NONE, HOST, CLIENT }
-enum Transport { TCP, UDP }
+enum Transport { TCP, UDP, RELAY }
 
-const DEFAULT_PORT := 45703   # distinct from KyberLink's 45702, same machine can run both
+const DEFAULT_PORT := 45703
 const PUNCH_RETRY_MS := 300
 const PUNCH_TIMEOUT_MS := 15000
 
 var role: int = Role.NONE
-var my_faction: StringName = &""     ## fixed for the whole session once assigned
+var my_faction: StringName = &""
 var peer_connected := false
 
 var _server := TCPServer.new()
 var _peer: StreamPeerTCP = null
 var _in_buf := ""
 var _listen_port := 0
-var _client_active := false   ## client only: true from join()/join_udp() until a terminal disconnect fires
+var _client_active := false
 
 var _transport: int = Transport.TCP
 var _udp: PacketPeerUDP = null
@@ -88,14 +34,15 @@ var _remote_port := 0
 var _local_udp_port := 0
 var _send_seq := 0
 var _last_seq_seen := -1
-var _last_hello_msg: Dictionary = {}   ## host, UDP only: resent verbatim if the joiner is still punching after we already answered once
+var _last_hello_msg: Dictionary = {}
 var _punch_deadline_ms := 0
 var _punch_last_send_ms := 0
+var _ws: WebSocketPeer = null
+var _ws_url := ""
+var _ws_retry_at := 0
+var relay_connected := false
 
 
-## Start listening. `faction` is which side the HOST plays; the joiner gets the other one
-## once they connect (see host_send_hello). Does not block — call peer_joined-connected
-## checks (or just poll `peer_connected`) each frame.
 func host(port: int, faction: StringName) -> bool:
 	close()
 	role = Role.HOST
@@ -104,7 +51,6 @@ func host(port: int, faction: StringName) -> bool:
 	return _server.listen(port) == OK
 
 
-## Dial the host directly. `join_code.gd` turns a typed code back into ip/port for this.
 func join(host_ip: String, port: int) -> bool:
 	close()
 	role = Role.CLIENT
@@ -113,11 +59,6 @@ func join(host_ip: String, port: int) -> bool:
 	return _client_active
 
 
-## UDP fallback, host side: binds `local_port` and waits — it does not yet know the joiner's
-## address (that arrives reactively, the moment their first `punch_hello` lands; see
-## _handle_udp_message). Call GcStun.discover_async(udp_socket(), ...) on the SAME socket
-## right after this succeeds, to learn the public IP:port to put in the join code — STUN only
-## tells you anything useful about the specific local port it was asked through.
 func host_udp(local_port: int, faction: StringName) -> Dictionary:
 	close()
 	role = Role.HOST
@@ -133,11 +74,6 @@ func host_udp(local_port: int, faction: StringName) -> Dictionary:
 	return {"ok": true}
 
 
-## UDP fallback, joining side: binds `local_port` and immediately starts firing `punch_hello`
-## at the host's (STUN-discovered) address every PUNCH_RETRY_MS, for up to PUNCH_TIMEOUT_MS —
-## `peer_joined`/`joined` fire exactly as the TCP path's do the moment the host answers;
-## `disconnected` fires if the whole window elapses with no answer (this NAT combination
-## needs the manual/VPN fallback instead).
 func join_udp(local_port: int, host_ip: String, host_port: int) -> Dictionary:
 	close()
 	role = Role.CLIENT
@@ -153,14 +89,31 @@ func join_udp(local_port: int, host_ip: String, host_port: int) -> Dictionary:
 	_remote_port = host_port
 	_client_active = true
 	_punch_deadline_ms = Time.get_ticks_msec() + PUNCH_TIMEOUT_MS
-	_punch_last_send_ms = 0   # fire the first punch_hello on the very next poll(), not after a delay
+	_punch_last_send_ms = 0
 	return {"ok": true}
 
 
-## The bound UDP socket, once host_udp()/join_udp() has been called — pass this straight to
-## GcStun.discover_async so discovery happens on the SAME local port punching will use.
 func udp_socket() -> PacketPeerUDP:
 	return _udp
+
+
+func host_relay(base: String, code: String, key: String, faction: StringName) -> void:
+	close()
+	role = Role.HOST
+	my_faction = faction
+	_transport = Transport.RELAY
+	_ws_url = "%s/g/%s?host=%s" % [GcRelay.normalise_base(base), code, key]
+	_ws_dial()
+
+
+func join_relay(base: String, code: String) -> bool:
+	close()
+	role = Role.CLIENT
+	_transport = Transport.RELAY
+	_ws_url = "%s/g/%s" % [GcRelay.normalise_base(base), code]
+	_client_active = true
+	_ws_dial()
+	return _ws != null
 
 
 func close() -> void:
@@ -184,6 +137,11 @@ func close() -> void:
 	_last_hello_msg = {}
 	_punch_deadline_ms = 0
 	_punch_last_send_ms = 0
+	if _ws != null:
+		_ws.close()
+	_ws = null
+	_ws_url = ""
+	relay_connected = false
 
 
 func is_peer_connected() -> bool:
@@ -191,6 +149,9 @@ func is_peer_connected() -> bool:
 
 
 func poll() -> void:
+	if _transport == Transport.RELAY:
+		_poll_relay()
+		return
 	if _transport == Transport.UDP:
 		_poll_udp()
 		return
@@ -201,11 +162,6 @@ func poll() -> void:
 			_poll_client()
 
 
-## GC's own link is strictly 1v1 (see this file's own header) — a third person trying to
-## join a game that already has its two commanders would otherwise just hang forever with
-## no explanation (`2026-09-21` playtest 921: "what happens if more than one player joins").
-## A late arrival is accepted just long enough to say why, then dropped; the real peer
-## (and the game) is untouched.
 const ALREADY_FULL_REASON := "This game already has two players — Galactic Conquest online play is 1v1."
 
 func _poll_host() -> void:
@@ -229,7 +185,7 @@ func _poll_host() -> void:
 			if peer_connected:
 				_peer = null
 				peer_connected = false
-				disconnected.emit()   # keep listening — _server itself stays open for a rejoin
+				disconnected.emit()
 
 
 func _poll_client() -> void:
@@ -241,14 +197,64 @@ func _poll_client() -> void:
 			peer_connected = true
 			_drain()
 		StreamPeerTCP.STATUS_ERROR, StreamPeerTCP.STATUS_NONE:
-			# Fires whether the connection never succeeded at all (host unreachable / not
-			# listening / port not forwarded) or dropped after being connected for a while —
-			# `_client_active` covers both, where a plain `if peer_connected` (as it read
-			# before) only ever caught the second case and left a failed join attempt with
-			# no signal at all.
 			if _client_active:
 				_client_active = false
 				peer_connected = false
+				disconnected.emit()
+
+
+func _ws_dial() -> void:
+	_ws = WebSocketPeer.new()
+	_ws.inbound_buffer_size = 1 << 20
+	if _ws.connect_to_url(_ws_url) != OK:
+		_ws = null
+		_ws_retry_at = Time.get_ticks_msec() + 3000
+
+
+func _poll_relay() -> void:
+	if _ws == null:
+		if role == Role.HOST and Time.get_ticks_msec() >= _ws_retry_at and not _ws_url.is_empty():
+			_ws_dial()
+		elif role == Role.CLIENT and _client_active:
+			_client_active = false
+			disconnected.emit()
+		return
+	_ws.poll()
+	match _ws.get_ready_state():
+		WebSocketPeer.STATE_OPEN:
+			relay_connected = true
+			while _ws != null and _ws.get_available_packet_count() > 0:
+				_handle_line(_ws.get_packet().get_string_from_utf8())
+		WebSocketPeer.STATE_CLOSED:
+			relay_connected = false
+			_ws = null
+			_ws_retry_at = Time.get_ticks_msec() + 3000
+			if peer_connected:
+				peer_connected = false
+				if role == Role.CLIENT:
+					_client_active = false
+				disconnected.emit()
+			elif role == Role.CLIENT and _client_active:
+				_client_active = false
+				disconnected.emit()
+
+
+func _handle_relay_event(event: String) -> void:
+	match event:
+		"peer_joined":
+			if role == Role.HOST:
+				peer_connected = true
+				peer_joined.emit()
+		"peer_left":
+			if role == Role.HOST and peer_connected:
+				peer_connected = false
+				disconnected.emit()
+		"host_gone", "no_host", "full":
+			if role == Role.CLIENT and _client_active:
+				_client_active = false
+				peer_connected = false
+				if event == "full":
+					error_received.emit(ALREADY_FULL_REASON)
 				disconnected.emit()
 
 
@@ -260,7 +266,6 @@ func _drain() -> void:
 			_ingest((chunk[1] as PackedByteArray).get_string_from_utf8())
 
 
-## Every inbound datagram, plus (client, not yet connected) the punch_hello retry loop.
 func _poll_udp() -> void:
 	if _udp == null:
 		return
@@ -291,20 +296,12 @@ func _handle_udp_datagram(bytes: PackedByteArray, from_ip: String, from_port: in
 	if kind == "punch_hello":
 		_handle_punch_hello(from_ip, from_port)
 		return
-	# Ordinary traffic: only from the address we've already settled on (host) / dialled
-	# (client) — a stray packet from anywhere else on the same port is never mistaken for
-	# the real peer. The client has no TCP-style "socket connected" fact to key off of, so
-	# its FIRST real message (normally `hello`) from the address it dialled is what actually
-	# marks it connected here — a message from anywhere else is dropped, not trusted.
 	if role == Role.CLIENT and not peer_connected:
 		if from_ip != _remote_ip or from_port != _remote_port:
 			return
 		peer_connected = true
 	elif peer_connected and (from_ip != _remote_ip or from_port != _remote_port):
 		return
-	# Deduped by the embedded `_seq` (see _send_udp) — a message we've already processed (a
-	# redundant send, or the host resending a stale `_last_hello_msg` the joiner already got)
-	# is silently dropped rather than re-applied.
 	var seq := int(msg.get("_seq", -1))
 	if seq >= 0:
 		if seq <= _last_seq_seen:
@@ -313,13 +310,6 @@ func _handle_udp_datagram(bytes: PackedByteArray, from_ip: String, from_port: in
 	_handle_message(msg)
 
 
-## Host, UDP only: the moment ANY punch_hello arrives, its sender IS the joiner — GC never
-## needed to know that address in advance (see this file's header on why the joiner has to
-## be the one dialling blind). First contact: latch the address and announce peer_joined
-## exactly like the TCP path does (main.gd's existing handler then calls host_send_hello()
-## with no changes needed there at all). Later contact from the SAME address, after we've
-## already answered once: the joiner is still retrying because our answer hasn't reached
-## them yet — resend it, rather than make them wait out the rest of their own timeout.
 func _handle_punch_hello(from_ip: String, from_port: int) -> void:
 	if role != Role.HOST:
 		return
@@ -335,8 +325,6 @@ func _handle_punch_hello(from_ip: String, from_port: int) -> void:
 		_udp.put_packet(raw)
 
 
-## Host -> client, once, right after peer_joined: assigns the client's faction and hands
-## over the freshly-created campaign in one message.
 func host_send_hello(host_faction: StringName, campaign_id: StringName, initial_state: Dictionary) -> bool:
 	return _send({
 		"type": "hello",
@@ -354,13 +342,15 @@ func send_intent(action: Dictionary) -> bool:
 	return _send({"type": "intent", "action": action})
 
 
-## Host -> client: the last intent didn't apply (out of turn, invalid move, broke, …) so the
-## client's screen can say why instead of the action just silently not happening.
 func host_send_error(reason: String) -> bool:
 	return _send({"type": "error", "reason": reason})
 
 
 func _send(msg: Dictionary) -> bool:
+	if _transport == Transport.RELAY:
+		if _ws == null or not relay_connected or (role == Role.HOST and not peer_connected):
+			return false
+		return _ws.send_text(JSON.stringify(msg)) == OK
 	if _transport == Transport.UDP:
 		return _send_udp(msg)
 	if _peer == null or not peer_connected:
@@ -369,10 +359,6 @@ func _send(msg: Dictionary) -> bool:
 	return err == OK
 
 
-## Sent TWICE back-to-back (cheap loss mitigation — see this file's header) with a monotonic
-## `_seq` the far end dedupes against. `hello` is cached verbatim so a joiner who is still
-## punching after we've already answered gets it resent without GC noticing or doing anything
-## (see _handle_punch_hello).
 func _send_udp(msg: Dictionary) -> bool:
 	if _udp == null or not peer_connected:
 		return false
@@ -387,10 +373,6 @@ func _send_udp(msg: Dictionary) -> bool:
 	var ok2 := _udp.put_packet(raw) == OK
 	return ok1 or ok2
 
-
-# --- internals (also the test seam: _ingest / _handle_message take raw text / a parsed dict,
-# no socket needed — the UDP path's own datagram handling above is a thin wrapper around the
-# exact same _handle_message, kept in sync by construction rather than duplicated) ----------
 
 func _ingest(text: String) -> void:
 	_in_buf += text
@@ -413,7 +395,11 @@ func _handle_line(line: String) -> void:
 
 func _handle_message(msg: Dictionary) -> void:
 	match String(msg.get("type", "")):
+		"relay":
+			_handle_relay_event(String(msg.get("event", "")))
 		"hello":
+			if role == Role.CLIENT and _transport == Transport.RELAY:
+				peer_connected = true
 			var host_faction := StringName(msg.get("host_faction", &""))
 			my_faction = Faction.opponent(host_faction)
 			joined.emit(host_faction, my_faction, StringName(msg.get("campaign_id", &"")),

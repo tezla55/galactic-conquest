@@ -1,22 +1,18 @@
 class_name Planet
 extends RefCounted
 
-## A world on the galactic map. One planet maps to one or more real Battlefront II
-## locations; see data/planets.json and bridge/map_catalog.gd.
 
 var id: StringName = &""
 var display_name: String = ""
 var owner: StringName = Faction.NEUTRAL
-var capital_faction: StringName = &""   ## Which faction calls this world its capital, or &"" for none.
-var capturable: bool = true    ## False for space lanes — transit nodes nobody can own.
-var income: int = 0            ## Credits contributed to its owner each turn.
-var garrison: int = 0          ## Defensive strength. Drives defender bot count.
-## A "home" world stays a real fight even when only a garrison defends it — it is exempt
-## from the rule that a garrison-only defence hands the attacker a bot-count advantage.
+var capital_faction: StringName = &""
+var capturable: bool = true
+var income: int = 0
+var garrison: int = 0
 var home_defence: bool = false
-var connections: Array[StringName] = []   ## Hyperlane neighbours, by planet id.
-var map_pool: Array[String] = []          ## Keys into the KYBER map catalog.
-var position: Vector2 = Vector2.ZERO      ## Galactic map placement, in arbitrary units.
+var connections: Array[StringName] = []
+var map_pool: Array[String] = []
+var position: Vector2 = Vector2.ZERO
 
 
 static func from_dict(d: Dictionary) -> Planet:

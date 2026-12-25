@@ -1,40 +1,13 @@
 class_name KyberBridge
 extends RefCounted
 
-## Turns a Battle.Request into something KYBER can run, and nothing else. It does not
-## decide who wins, it does not touch GalaxyState, and it does not guess at formats it
-## has not seen.
-##
-## KYBER's server is configured through environment variables. The one that matters here
-## is KYBER_MAP_ROTATION: base64 of newline-delimited "<frostbite_mode>;<level_path>"
-## lines ('#' and blank lines skipped), per KYBER's CLI source
-## (CLI/lib/commands/start_server_command.dart). RotationEncoder builds it.
-##
-## The FORMAT is known, but the real mode/level strings for our five planets are not —
-## data/maps.json still holds PLACEHOLDER values, so `build_launch_spec` refuses to
-## produce a rotation until `schema_verified` is set. See docs/KYBER_MAPPING.md.
 
 const IMAGE := "ghcr.io/armchairdevelopers/kyber-server:latest"
 
-## Campaign strength (1-10) maps onto bot counts. KYBER_SERVER_MAX_PLAYERS accepts
-## 1-64; the game's own default limit is 40, so keep both sides inside that.
 const BOTS_BASE := 4
 const BOTS_PER_STRENGTH := 2
 const BOTS_MAX := 20
 
-## Bot counts are per MODE (each mode has a real headcount; more bots just crowd the map).
-## `MODE_BOTS[mode] = [floor, per_tier, cap]`. A side's count is
-## `clamp(floor + reinforcement_tier * per_tier, floor, cap)` — a garrison (no fleet) is
-## `floor`. **Home worlds get NO bonus**: the count reflects the force present, so a
-## more-upgraded attacker out-bots a lightly-held home instead of the home always winning
-## the count. (A home falling still ends the war — that's the stakes, not a thumb on the
-## headcount.) Caps the user asked for: GA 24v24, Blast 20v20, Extraction ~8→12.
-##
-## `coop` is the human-eligible team's real 8-slot ceiling (`2026-10-29`): 8 requested
-## slots minus the human matches the live 8-slot cap, so the player gets 7 AI teammates
-## instead of the old flat 4v4's 3. A single-player co-op's AI-only enemy team scales
-## 8 / 10 / 12 / 14 by the enemy fleet's reinforcement tier, via `coop_enemy_bots` — see
-## the balance comment on that helper.
 const MODE_BOTS := {
 	"galactic_assault": [20, 4, 24],
 	"blast": [14, 3, 20],
@@ -44,53 +17,28 @@ const MODE_BOTS := {
 	"capital_supremacy": [20, 4, 32],
 }
 const MODE_BOTS_DEFAULT := [20, 4, 32]
-const KYBER_BOTS_PER_TIER := 4        ## kept for the legacy LaunchSpec path only
+const KYBER_BOTS_PER_TIER := 4
 
-## Single-player CO-OP balance (`2026-10-30` playtest): the human-eligible team keeps its
-## real 8-slot ceiling (7 AI + you after the human slot is reserved). The AI-only enemy
-## team now scales 8 / 10 / 12 / 14 for reinforcement levels 1-4, so upgrading the enemy
-## fleet is felt as a real headcount advantage (the old 6 / 7 / 8 / 8 was too easy).
-## Two-player co-op (a human on each side) stays symmetric 8/8.
 const COOP_PLAYER_BOTS := 8
-const COOP_ENEMY_BOTS: Array[int] = [8, 10, 12, 14]
+const OFFLINE_COOP_BASE := 17
+const COOP_ENEMY_BOTS: Array[int] = [10, 12, 14, 16]
 
-## Bot aim-noise (AutoPlayers.AimNoiseScaleTeam1 / Team2 — LOWER is deadlier; the plugin
-## sends a per-team value). Indexed by that fleet's Combat Training level (0..3,
-## TurnResolver.buy_combat_training):
-##   * the PLAYER's team  — 2.5 / 2.0 / 1.5 / 1.0   (sloppier: the human is carrying the fight)
-##   * the ENEMY AI team  — 1.75 / 1.25 / 0.75 / 0.25 (deadlier, to even out a bot-vs-bot side)
-## Level 3 (`2026-09-21`, playtest 921) keeps the same 0.5-per-level step as the levels below it.
 const KYBER_AIM_PLAYER := [2.5, 2.0, 1.5, 1.0]
-const KYBER_AIM_ENEMY := [1.75, 1.25, 0.75, 0.25]
-## Single-player CO-OP's human side cannot use special units or heroes, and its bot
-## teammates were losing every trade even after Combat Training. They get a separate,
-## much deadlier curve (lower = more accurate), sharper than the AI enemy at equal tiers
-## until both reach the floor at the top level.
+const KYBER_AIM_ENEMY := [1.75, 1.25, 1.0, 0.5]
 const KYBER_AIM_COOP_PLAYER := [1.1, 0.8, 0.5, 0.25]
+const KYBER_AIM_COOP_ENEMY := [2.25, 1.75, 1.25, 0.75]
 
-## Bot HERO spawn probability (`AutoPlayers.HeroSpawnProbability_Gameplay`, 0..1 — the plugin's
-## `heroprob` verb). `2026-09-19` playtest: "no heroes currently spawn as AI". It starts LOW
-## and climbs with each reinforcement tier the AI's fleet has bought (so upgrading the enemy
-## is felt as tougher opposition, not just more bots); a two-player war has no AI fleet to
-## key off, so it sits at a fixed, reasonably high value for both humans' bot teammates/foes.
 const HERO_PROB_BASE := 0.04
 const HERO_PROB_PER_TIER := 0.10
 const HERO_PROB_TWO_PLAYER := 0.30
 
 
-## The AI side's reinforcement tier in this battle: the attacker's if the AI attacks, else the
-## defending fleet's (0 for a garrison-only defence, which has no fleet to upgrade).
 static func hero_spawn_probability(ai_reinforcement_tier: int, two_player: bool = false) -> float:
 	if two_player:
 		return HERO_PROB_TWO_PLAYER
 	return clampf(HERO_PROB_BASE + HERO_PROB_PER_TIER * maxi(0, ai_reinforcement_tier), 0.0, 1.0)
 
 
-## Battle-Point manipulation does not work in this KYBER build (verified in-game). The
-## campaign reaches a match only through bot COUNT (reinforcement tier) and per-team bot
-## AIM (reinforcement tier again). There is no unit-buying system any more.
-
-## No time / kill-margin auto-end — every battle runs to the game's own finish.
 const KYBER_MATCH_MAX_S := 0
 const KYBER_MATCH_MARGIN := 0
 
@@ -130,81 +78,60 @@ static func _mode_bots(mode: String) -> Array:
 	return MODE_BOTS.get(mode, MODE_BOTS_DEFAULT)
 
 
-## Bots a fielded fleet brings to `mode` at `reinforcement_tier` — `floor + tier * per_tier`,
-## clamped to the mode's `[floor, cap]`.
 static func fleet_bots(reinforcement_tier: int, mode: String = "") -> int:
 	var s := _mode_bots(mode)
 	return clampi(int(s[0]) + maxi(0, reinforcement_tier) * int(s[1]), int(s[0]), int(s[2]))
 
 
-## Bots an ordinary-world garrison-only defence fields — the mode's floor. Lighter than a
-## fielded fleet in the same mode (whose tiers are its edge). Home worlds go through
-## defender_bots instead.
 static func garrison_bots(mode: String) -> int:
 	return int(_mode_bots(mode)[0])
 
 
-## The defending side's bot count, from the force present. `is_home` is accepted for the
-## caller's convenience but is NOT a bonus (see MODE_BOTS) — a barely-held home should not
-## win the headcount against a more-upgraded attacker.
 static func defender_bots(has_fleet: bool, reinforcement_tier: int, mode: String, _is_home: bool) -> int:
 	if has_fleet:
 		return fleet_bots(reinforcement_tier, mode)
 	return garrison_bots(mode)
 
 
-## Single-player co-op's AI-only enemy team: 8 at reinforcement level 1, then 10 / 12 / 14
-## for levels 2-4. The human side always requests COOP_PLAYER_BOTS; `reserve_human_slots`
-## then turns that into 7 AI + the player.
 static func coop_enemy_bots(reinforcement_tier: int) -> int:
 	return COOP_ENEMY_BOTS[clampi(reinforcement_tier, 0, COOP_ENEMY_BOTS.size() - 1)]
 
 
-## A real player takes a slot an AI would have had (`2026-09-20`, playtest 920): a 24v24 match
-## is 23 AI + the human vs 24 AI, so the headcount stays even. `humans_tN` = how many humans
-## sit on team N (single player: 1 on the player's team; online: 1 on each; local hotseat: 1
-## on the seat at the controls). Never drops a team below one bot.
 static func reserve_human_slots(bots_t1: int, bots_t2: int, humans_t1: int, humans_t2: int) -> Array[int]:
 	return [maxi(1, bots_t1 - humans_t1), maxi(1, bots_t2 - humans_t2)]
 
 
-## The aim-noise for one team: the player's team is normally sloppier than the AI enemy's;
-## each Combat Training level on that side's fleet sharpens it one step. CO-OP's player side
-## uses its own much sharper table instead (see KYBER_AIM_COOP_PLAYER).
+const BOARDING_SHARE_BY_TRAINING := [35, 50, 65, 80]
+
+
+static func boarding_params(human_team: int, two_humans: bool, training_t1: int, training_t2: int) -> Dictionary:
+	var top := BOARDING_SHARE_BY_TRAINING.size() - 1
+	return {
+		"help_t1": two_humans or human_team != 1,
+		"help_t2": two_humans or human_team != 2,
+		"share_t1": int(BOARDING_SHARE_BY_TRAINING[clampi(training_t1, 0, top)]),
+		"share_t2": int(BOARDING_SHARE_BY_TRAINING[clampi(training_t2, 0, top)]),
+	}
+
+
 static func team_aim(is_player_team: bool, training_level: int, coop: bool = false) -> float:
 	var table: Array
-	if is_player_team and coop:
-		table = KYBER_AIM_COOP_PLAYER
+	if coop:
+		table = KYBER_AIM_COOP_PLAYER if is_player_team else KYBER_AIM_COOP_ENEMY
 	else:
 		table = KYBER_AIM_PLAYER if is_player_team else KYBER_AIM_ENEMY
 	return float(table[clampi(training_level, 0, table.size() - 1)])
 
 
-## Pick which Battlefront map+mode hosts this battle. Deterministic — the situation alone
-## decides it, so a replayed campaign produces a replayable war.
-##
-##   Space lane   → the CO-OP capital ship of the side being assaulted (defender_faction).
-##   Home world   → Galactic Assault, always (fleet or garrison — the fleet only raises
-##                  the bot count).
-##   Otherwise    → score every catalog entry for this planet against the situation and
-##                  take the best fit. An entry carries `trigger` ("fleet" = the defender
-##                  brought a fleet, "garrison" = only a garrison, "any" = either) and an
-##                  optional `held_by` (applies only when the defender holds the world).
-##                  Per-planet mode rules therefore live entirely in data/campaigns/<id>/
-##                  maps.json — no faction/planet names hardcoded here.
 static func choose_map_key(request: Battle.Request, planet: Planet, catalog: Dictionary = {},
 		player_faction: StringName = Faction.REPUBLIC, offline: bool = false) -> String:
 	if planet.map_pool.is_empty():
 		return ""
 
-	# Space lane. Clone Wars: a capital-ship boarding co-op — the map is the DEFENDER's ship
-	# (defender_faction), the mode is by the PLAYER's role: coop_role "attack" (Mode9, the
-	# player boards) when the player is the attacker, "defend" (ModeDefend, the player is
-	# boarded) otherwise. GCW: a Blast on one of the two adjacent planets — the player's pick
-	# (request.lane_map_key), else the first pool entry that resolves.
+	if request.space_battle and not planet.capturable and not ContentLoader.find_map(catalog, "space_battle").is_empty():
+		return "space_battle"
+
 	if not planet.capturable:
-		# Offline (hand-set Arcade / Instant Action) a lane is a capital-ship co-op even in
-		# GCW, whose KYBER lane battle is a Blast: the defender's ship, the player's role.
 		if offline:
 			var coop_key := _lane_coop_key(request, catalog, player_faction)
 			if coop_key != "":
@@ -223,7 +150,6 @@ static func choose_map_key(request: Battle.Request, planet: Planet, catalog: Dic
 				return key2
 		return planet.map_pool[0]
 
-	# A home world is always Galactic Assault.
 	if planet.home_defence:
 		for m in catalog.get("maps", []):
 			if String(m.get("planet", "")) == String(planet.id) and String(m.get("mode", "")) == "galactic_assault":
@@ -243,8 +169,6 @@ static func choose_map_key(request: Battle.Request, planet: Planet, catalog: Dic
 	return best_key if best_key != "" else planet.map_pool[0]
 
 
-## The capital-ship co-op entry (coop_role + defender_faction, no planet) for a lane, from the
-## PLAYER's role. "" if the campaign's catalog has none for this defender.
 static func _lane_coop_key(request: Battle.Request, catalog: Dictionary, player_faction: StringName) -> String:
 	var want_role := "attack" if player_faction == request.attacker else "defend"
 	for m in catalog.get("maps", []):
@@ -253,10 +177,6 @@ static func _lane_coop_key(request: Battle.Request, catalog: Dictionary, player_
 	return ""
 
 
-## How well a maps.json entry fits the current battle. Higher is better; -1 = does not
-## apply (its `trigger` contradicts the fleet state, or its `held_by` names the other
-## side). Ties break on file order — the first entry wins — so keep the more specific
-## entries first in maps.json.
 static func _score_map_entry(m: Dictionary, is_fleet_battle: bool, defender: String) -> int:
 	var score := 0
 	match String(m.get("trigger", "any")):
@@ -269,9 +189,9 @@ static func _score_map_entry(m: Dictionary, is_fleet_battle: bool, defender: Str
 				return -1
 			score += 4
 		"lane":
-			return -1   # only offered as a GCW space-lane Blast option, never a planet battle
+			return -1
 		_:
-			score += 2   # "any" (or unset)
+			score += 2
 	var held := String(m.get("held_by", ""))
 	if held != "":
 		if held != defender:
@@ -280,9 +200,6 @@ static func _score_map_entry(m: Dictionary, is_fleet_battle: bool, defender: Str
 	return score
 
 
-## The situational map, with the Supremacy stand-in already applied when its real strings
-## are not captured yet. Returns { key, entry, fallback_from } (fallback_from = "" when the
-## situational map was used directly). Both build_briefing and match_params go through here.
 static func resolve_map(request: Battle.Request, planet: Planet, catalog: Dictionary,
 		player_faction: StringName = Faction.REPUBLIC, offline: bool = false) -> Dictionary:
 	var key := choose_map_key(request, planet, catalog, player_faction, offline)
@@ -297,10 +214,6 @@ static func resolve_map(request: Battle.Request, planet: Planet, catalog: Dictio
 	return {"key": key, "entry": entry, "fallback_from": fallback_from}
 
 
-## What a human needs in order to set this battle up by hand in the KYBER Launcher.
-## Available even while the rotation schema is unverified, because none of it depends on
-## knowing KYBER's file formats — it is just the campaign's demands stated in the
-## Launcher's own vocabulary. This is what makes the manual bridge possible.
 static func build_briefing(request: Battle.Request, planet: Planet, catalog: Dictionary,
 		player_faction: StringName = Faction.REPUBLIC, offline: bool = false) -> Dictionary:
 	var resolved := resolve_map(request, planet, catalog, player_faction, offline)
@@ -323,66 +236,237 @@ static func build_briefing(request: Battle.Request, planet: Planet, catalog: Dic
 	}
 
 
-## SWBF2 Arcade / Instant Action bot difficulty for a campaign difficulty. The campaign's
-## easy/normal/hard already scales the AI economy; this maps it onto the in-game bot
-## setting so the manual match stays a real fight. Tier names corrected 2026-09-18 from a
-## guessed "Normal/Hard/Master" (vanilla Arcade's own labels) to the real names the user
-## reported live from Instant Action's own difficulty menu.
-static func arcade_ai_difficulty(campaign_difficulty: StringName) -> String:
-	match campaign_difficulty:
-		Difficulty.EASY:
-			return "Default"
-		Difficulty.HARD:
-			return "Elite"
-	return "Expert"
+const IA_DIFFICULTIES: Array[String] = ["Rookie", "Default", "Expert", "Elite"]
+const IA_HEROES: Array[int] = [1, 1, 2, 2]
+const IA_REINFORCEMENTS: Array[int] = [4, 6, 8, 10]
+const IA_LIGHT_VEHICLES: Array[int] = [1, 1, 2, 3]
+const IA_HEAVY_VEHICLES: Array[int] = [0, 1, 1, 2]
+const IA_VEHICLE_MODES := ["supremacy", "capital_supremacy", "galactic_assault"]
+const IA_AGGRESSION := {"Rookie": "Passive", "Default": "Default", "Expert": "Aggressive", "Elite": "Very Aggressive"}
+const IA_ERAS := {&"republic": "Prequel Era", &"separatist": "Prequel Era", &"rebellion": "Original Era",
+	&"empire": "Original Era", &"resistance": "Sequel Era", &"first_order": "Sequel Era"}
+const IA_COOP_DEFAULT_SIDE := {
+	"yavin_iv": {"attack": 2, "defend": 1},
+	"kashyyyk": {"attack": 2, "defend": 1},
+	"felucia": {"attack": 1, "defend": 2},
+	"scarif": {"attack": 1, "defend": 2},
+	"kessel": {"attack": 1, "defend": 2},
+	"jakku": {"attack": 2, "defend": 1},
+	"takodana": {"attack": 2, "defend": 1},
+}
+const IA_COOP_LAYOUTS := {
+	"tatooine": {"attack": {1: "Jabba's Palace", 2: "Mos Eisley"}, "defend": {1: "Mos Eisley", 2: "Jabba's Palace"}},
+}
+const IA_SUPREMACY: Array[String] = ["geonosis", "kamino", "naboo", "kashyyyk", "felucia", "scarif",
+	"tatooine", "yavin_iv", "hoth", "death_star_ii", "jakku", "takodana", "ajan_kloss"]
+const IA_COOP: Array[String] = ["geonosis", "kamino", "naboo", "kashyyyk", "felucia", "kessel",
+	"scarif", "tatooine", "yavin_iv", "hoth", "endor", "death_star_ii", "jakku", "takodana",
+	"starkiller_base", "ajan_kloss"]
+const IA_ASSAULT_DEFENDER := {"geonosis": &"separatist", "kamino": &"republic", "naboo": &"republic",
+	"kashyyyk": &"republic", "tatooine": &"rebellion", "yavin_iv": &"rebellion", "hoth": &"rebellion",
+	"endor": &"empire", "death_star_ii": &"empire", "takodana": &"resistance",
+	"starkiller_base": &"first_order", "crait": &"resistance"}
+const IA_MOVEMENT := {"Rookie": "Default", "Default": "Default", "Expert": "High", "Elite": "Very High"}
+const IA_ENEMY_GAP := 1.5
+const IA_PLAYER_GAP := 0.5
 
 
-## Everything a player needs to recreate this battle in Arcade / Instant Action by hand,
-## from their point of view (your side / your bots), plus the recommended AI difficulty.
-## Offline mode's equivalent of match_params — no KYBER involved.
-static func offline_briefing(request: Battle.Request, planet: Planet, catalog: Dictionary,
-		player_faction: StringName, campaign_difficulty: StringName) -> Dictionary:
+static func arcade_ai(campaign_difficulty: StringName, big: bool, enemy_training: int,
+		player_training: int, coop := false) -> Dictionary:
+	if coop:
+		return _coop_ai(campaign_difficulty, enemy_training, player_training)
+	var lead := enemy_training - player_training
+	var difficulty := 1 if lead < 0 else (2 if lead == 0 else 3)
+	var reactivity := 1 if lead < 0 else (2 if lead < 2 else 3)
+	if not big:
+		if enemy_training >= TurnResolver.MAX_COMBAT_TRAINING:
+			reactivity = 3
+		else:
+			reactivity = 2 if enemy_training > 0 else 1
+	var shift := 0
+	if campaign_difficulty == Difficulty.EASY:
+		shift = -1
+	elif campaign_difficulty == Difficulty.HARD:
+		shift = 1
+	if coop:
+		shift -= 1
+	var top := IA_DIFFICULTIES.size() - 1
+	var lowest := 0 if campaign_difficulty == Difficulty.EASY else 1
+	difficulty = clampi(difficulty + shift, lowest, top)
+	reactivity = clampi(reactivity + shift, lowest, top)
+	return {
+		"difficulty": IA_DIFFICULTIES[difficulty],
+		"reactivity": IA_DIFFICULTIES[reactivity],
+		"aggression": IA_AGGRESSION[IA_DIFFICULTIES[difficulty]],
+		"movement": IA_MOVEMENT[IA_DIFFICULTIES[difficulty]],
+	}
+
+
+static func _coop_ai(campaign_difficulty: StringName, enemy_training: int, player_training: int) -> Dictionary:
+	var difficulty := "Default"
+	if campaign_difficulty == Difficulty.EASY:
+		difficulty = "Rookie"
+	elif campaign_difficulty == Difficulty.HARD:
+		difficulty = "Expert"
+	var fast := enemy_training >= 1 or player_training <= 1
+	var ability := player_training <= 2
+	var reactivity := "Expert" if (enemy_training >= 3 or player_training <= 0) else "Default"
+	return {
+		"difficulty": difficulty,
+		"reactivity": reactivity,
+		"aggression": "Aggressive" if enemy_training >= 2 else "Default",
+		"movement": "High" if fast else "Default",
+		"ability": "Aggressive" if ability else "Default",
+	}
+
+
+static func arcade_team_sizes(mode: String, player_level: int, enemy_level: int) -> Array[int]:
+	var table := _mode_bots(mode)
+	var base := fleet_bots(mini(player_level, enemy_level), mode)
+	var lead := enemy_level - player_level
+	var gap := ceili(absi(lead) * int(table[1]) * (IA_ENEMY_GAP if lead > 0 else IA_PLAYER_GAP))
+	var strong := mini(int(table[2]), base + gap)
+	var weak := base - (gap - (strong - base))
+	var out: Array[int] = []
+	out.append(weak if lead > 0 else strong)
+	out.append(strong if lead > 0 else weak)
+	return out
+
+
+static func arcade_factions(mode: String, coop_role: String, planet_id: StringName, lane: bool,
+		player_faction: StringName) -> Dictionary:
+	var side := Faction.team_side(player_faction)
+	var out := {"cross_era": String(IA_ERAS.get(player_faction, "Disabled")), "play_as": side,
+		"light": "", "dark": "", "note": "", "layout": ""}
+	if mode != "coop" or lane:
+		return out
+	var layouts: Dictionary = IA_COOP_LAYOUTS.get(String(planet_id), {})
+	if layouts.has(coop_role):
+		out["layout"] = String(layouts[coop_role][side])
+		return out
+	var fixed := int((IA_COOP_DEFAULT_SIDE.get(String(planet_id), {}) as Dictionary).get(coop_role, 0))
+	if fixed == side:
+		return out
+	out["cross_era"] = "Faction Selector"
+	var me := Faction.display_name(player_faction)
+	var them := Faction.display_name(Faction.opponent(player_faction))
+	if fixed == 0:
+		out["play_as"] = 0
+		var doing := "attacking" if coop_role == "attack" else "defending"
+		out["note"] = "Give %s the side that is %s, and %s the other." % [me, doing, them]
+	else:
+		out["play_as"] = fixed
+		out["light"] = me if fixed == 1 else them
+		out["dark"] = them if fixed == 1 else me
+	return out
+
+
+static func arcade_side_units(level: int, mode: String) -> Dictionary:
+	var i := clampi(level, 0, IA_HEROES.size() - 1)
+	var out := {"heroes": IA_HEROES[i], "reinforcements": IA_REINFORCEMENTS[i]}
+	if IA_VEHICLE_MODES.has(mode):
+		out["light_vehicles"] = IA_LIGHT_VEHICLES[i]
+		out["heavy_vehicles"] = IA_HEAVY_VEHICLES[i]
+	return out
+
+
+static func offline_map(request: Battle.Request, planet: Planet, catalog: Dictionary,
+		player_faction: StringName) -> Dictionary:
 	var resolved := resolve_map(request, planet, catalog, player_faction, true)
 	var entry: Dictionary = resolved["entry"]
-	var mode := String(entry.get("mode", ""))
-	var ok := not _is_placeholder(entry)
+	var out := {"entry": entry, "mode": String(entry.get("mode", "")), "coop_role": String(entry.get("coop_role", "")),
+		"ok": not _is_placeholder(entry), "fallback_from": String(resolved["fallback_from"])}
+	if out["mode"] == "coop" and out["coop_role"] == "":
+		out["coop_role"] = "attack" if String(request.attacker) == String(player_faction) else "defend"
+	if not planet.capturable or planet.home_defence:
+		return out
+	var world := String(planet.id)
+	var mode := "blast"
+	var role := ""
+	if request.defender_fleet_strength > 0:
+		if IA_SUPREMACY.has(world):
+			mode = "supremacy"
+	elif StringName(IA_ASSAULT_DEFENDER.get(world, &"")) == request.defender:
+		mode = "galactic_assault"
+	elif IA_COOP.has(world):
+		mode = "coop"
+		role = "attack" if String(request.attacker) == String(player_faction) else "defend"
+	out.merge({"mode": mode, "coop_role": role, "fallback_from": ""}, true)
+	return out
+
+
+static func offline_briefing(request: Battle.Request, planet: Planet, catalog: Dictionary,
+		player_faction: StringName, campaign_difficulty: StringName) -> Dictionary:
+	var picked := offline_map(request, planet, catalog, player_faction)
+	var entry: Dictionary = picked["entry"]
+	var mode := String(picked["mode"])
+	var ok := bool(picked["ok"])
+	var player_attacks := String(request.attacker) == String(player_faction)
 	var attacker_bots := fleet_bots(request.attacker_reinforcement, mode)
 	var defender_bot_count := defender_bots(request.defender_fleet_strength > 0,
 		request.defender_reinforcement, mode, planet.home_defence)
-	var player_attacks := String(request.attacker) == String(player_faction)
-	var fallback_from := String(resolved["fallback_from"])
+	if mode == "coop":
+		if player_attacks:
+			attacker_bots = COOP_PLAYER_BOTS
+			defender_bot_count = coop_enemy_bots(request.defender_reinforcement)
+		else:
+			attacker_bots = coop_enemy_bots(request.attacker_reinforcement)
+			defender_bot_count = COOP_PLAYER_BOTS
+	var has_fleet := request.defender_fleet_strength > 0
+	var attacker_level := request.attacker_reinforcement
+	var defender_level := request.defender_reinforcement if has_fleet else 0
+	var your_level := attacker_level if player_attacks else defender_level
+	var enemy_level := defender_level if player_attacks else attacker_level
+	var your_total := attacker_bots if player_attacks else defender_bot_count
+	var enemy_total := defender_bot_count if player_attacks else attacker_bots
+	var enemy_unit_level := enemy_level
+	if mode == "coop":
+		var lead := enemy_level - your_level
+		your_total = OFFLINE_COOP_BASE
+		enemy_total = clampi(OFFLINE_COOP_BASE + lead, OFFLINE_COOP_BASE - 1, OFFLINE_COOP_BASE + 3)
+		enemy_unit_level = clampi(your_level + lead / 2, 0, 3)
+	if has_fleet and mode != "coop":
+		var sizes := arcade_team_sizes(mode, your_level, enemy_level)
+		your_total = sizes[0]
+		enemy_total = sizes[1]
+	var your_training := request.attacker_training if player_attacks else request.defender_training
+	var enemy_training := request.defender_training if player_attacks else request.attacker_training
+	if not has_fleet:
+		if player_attacks:
+			enemy_training = 0
+		else:
+			your_training = 0
+	var ai := arcade_ai(campaign_difficulty, has_fleet or planet.home_defence, enemy_training, your_training,
+		mode == "coop")
 
 	var reason := ""
 	if not ok:
 		reason = "%s has no verified KYBER map/mode in data/maps.json." % planet.display_name
-	elif fallback_from != "":
+	elif String(picked["fallback_from"]) != "":
 		reason = "%s (%s) is not captured yet — playing %s as a stand-in." % [
-			planet.display_name, fallback_from, mode_display_name(mode)]
+			planet.display_name, picked["fallback_from"], mode_display_name(mode)]
 
+	var map_name := String(entry.get("display_name", planet.display_name))
+	if mode != String(entry.get("mode", "")):
+		map_name = planet.display_name
 	return {
 		"ok": ok,
 		"reason": reason,
-		"fallback_from": fallback_from,
-		"map_name": String(entry.get("display_name", planet.display_name)),
-		"mode_name": mode_display_name(mode),
-		"your_bots": maxi(1, (attacker_bots if player_attacks else defender_bot_count) - 1),   # you take one slot
-		"enemy_bots": defender_bot_count if player_attacks else attacker_bots,
-		"ai_difficulty": arcade_ai_difficulty(campaign_difficulty),
+		"fallback_from": String(picked["fallback_from"]),
+		"map_name": map_name,
+		"mode_name": mode_display_name(mode, String(picked["coop_role"])),
+		"your_bots": maxi(1, your_total - 1),
+		"enemy_bots": enemy_total,
+		"your_units": arcade_side_units(your_level, mode),
+		"enemy_units": arcade_side_units(enemy_unit_level, mode),
+		"ai": ai,
+		"factions": arcade_factions(mode, String(picked["coop_role"]), planet.id, not planet.capturable,
+			player_faction),
 		"your_side": Faction.display_name(player_faction),
 		"enemy_side": Faction.display_name(Faction.opponent(player_faction)),
 	}
 
 
-## The concrete KYBER level path + Frostbite mode for this battle, for GC to send the
-## running server as `load <level_path> <frostbite_mode>` over the gc_result plugin.
-## Deterministic (same request → same map). ok = false with a reason when the catalog
-## entry has no real strings yet.
-##
-## `two_player`: a local hotseat war has a human on BOTH teams, so the usual "player's bots
-## are sloppier, the AI's are sharper" asymmetry (team_aim) doesn't apply — both sides use
-## the human/"player" curve, scaled by their own Combat Training same as always. Map/mode
-## selection itself is untouched (`player_faction` there just means "whichever side is
-## currently at the controls," and only ever needs the ordinary attacker/defender framing).
 static func match_params(request: Battle.Request, planet: Planet, catalog: Dictionary,
 		player_faction: StringName = Faction.REPUBLIC, two_player: bool = false,
 		offline: bool = false) -> Dictionary:
@@ -397,14 +481,9 @@ static func match_params(request: Battle.Request, planet: Planet, catalog: Dicti
 	var coop_role := String(entry.get("coop_role", ""))
 	var ok := not _is_placeholder(entry) and not level_path.is_empty() and not frostbite_mode.is_empty()
 
-	# Per role (attacker / defender); ui/ maps them onto teams 1/2 via team_one_faction.
-	# Reinforcement tier → bot count and per-team aim. BP + unit buying are gone.
 	var attacker_bots := fleet_bots(request.attacker_reinforcement, mode)
 	var defender_bot_count := defender_bots(request.defender_fleet_strength > 0,
 		request.defender_reinforcement, mode, planet.home_defence)
-	# Single-player CO-OP: the human side always gets the mode's 8-slot ceiling (7 AI + you
-	# after reserve_human_slots), while the AI-only enemy side scales 8/10/12/14 by its
-	# fleet's tier. Two-player co-op keeps symmetric 8v8 — both sides have a human.
 	if mode == "coop" and not two_player:
 		if String(request.attacker) == String(player_faction):
 			attacker_bots = COOP_PLAYER_BOTS
@@ -412,6 +491,10 @@ static func match_params(request: Battle.Request, planet: Planet, catalog: Dicti
 		else:
 			attacker_bots = coop_enemy_bots(request.attacker_reinforcement)
 			defender_bot_count = COOP_PLAYER_BOTS
+
+	if mode == "starfighter_assault":
+		attacker_bots = 0
+		defender_bot_count = 0
 
 	var one_faction := String(entry.get("team_one_faction", Faction.REPUBLIC))
 	var one_is_attacker := one_faction == String(request.attacker)
@@ -435,6 +518,7 @@ static func match_params(request: Battle.Request, planet: Planet, catalog: Dicti
 		"map_name": String(entry.get("display_name", planet.display_name)),
 		"level_path": level_path,
 		"frostbite_mode": frostbite_mode,
+		"botless": mode == "starfighter_assault",
 		"mode_name": mode_display_name(mode, coop_role),
 		"coop_role": coop_role,
 		"team_one_faction": one_faction,
@@ -490,9 +574,6 @@ static func mode_display_name(mode: String, coop_role: String = "") -> String:
 	return mode
 
 
-## Assemble everything needed to start a server. Returns a spec with ok = false and a
-## reason when the map schema has not been verified — that is the intended behaviour,
-## not a bug to work around.
 static func build_launch_spec(
 	request: Battle.Request,
 	planet: Planet,
@@ -537,11 +618,6 @@ static func build_launch_spec(
 	return spec
 
 
-## The rotation entries for this battle, in RotationEncoder's { "mode", "map" } shape.
-## The format is taken from KYBER's CLI source; the strings come from data/maps.json and
-## are PLACEHOLDER until schema_verified is set, so this is only reachable once it is.
-## Bot counts are not part of a rotation entry in KYBER — they are a separate console
-## command — so spec.attacker_bots / defender_bots do not appear here.
 static func _build_rotation(map_entry: Dictionary) -> Array:
 	return [{
 		"mode": map_entry.get("frostbite_mode", ""),
@@ -549,11 +625,6 @@ static func _build_rotation(map_entry: Dictionary) -> Array:
 	}]
 
 
-## The docker command a spec corresponds to. Returned as an argument array rather than a
-## string so it can be handed straight to OS.create_process without shell quoting bugs.
-## When the Docker path is built, the gc_result plugin mount and KYBER_SERVER_PLUGINS_PATH
-## belong here (-v <plugin_dir>:/plugins -e KYBER_SERVER_PLUGINS_PATH=/plugins). The
-## current test target is the KYBER Launcher desktop app, so this stays minimal.
 static func docker_args(spec: LaunchSpec, battlefront_path: String, credentials_env: String, token_env: String) -> PackedStringArray:
 	var args := PackedStringArray(["run", "--rm"])
 	args.append_array(["-e", "MAXIMA_CREDENTIALS=%s" % credentials_env])

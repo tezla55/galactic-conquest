@@ -1,13 +1,6 @@
 class_name SaveGame
 extends RefCounted
 
-## Saved campaigns: `GalaxyState.to_dict()` (already the full serialisation the online host
-## sends its client) wrapped in a small header, written as JSON under user://saves/.
-## Not a game rule — core/ owns what a state IS; this only moves it to and from disk.
-##
-## Slots: "auto" (written by main.gd at the start of each of the player's turns — never by
-## the player) plus three manual ones. `load_state` returns null for a missing, unreadable, or
-## NEWER-than-this-build save rather than guessing at a format it doesn't know.
 
 const DIR := "user://saves"
 const SLOTS: Array[String] = ["auto", "1", "2", "3"]
@@ -18,7 +11,7 @@ static func path_for(slot: String) -> String:
 	return "%s/slot_%s.json" % [DIR, slot]
 
 
-static func save(slot: String, state: GalaxyState, dir := DIR) -> bool:
+static func save(slot: String, state: GalaxyState, dir := DIR, offline := false) -> bool:
 	DirAccess.make_dir_recursive_absolute(dir)
 	var payload := {
 		"gc_save": FORMAT,
@@ -27,10 +20,9 @@ static func save(slot: String, state: GalaxyState, dir := DIR) -> bool:
 		"player_faction": String(state.player_faction),
 		"turn": state.turn,
 		"two_player": state.two_player,
+		"offline": offline,
 		"state": state.to_dict(),
 	}
-	# Write to a temp file and replace only once the bytes are safely on disk. A crash or a
-	# full disk mid-write used to leave a truncated JSON file where a good save had been.
 	var final_path := "%s/slot_%s.json" % [dir, slot]
 	var tmp_path := final_path + ".tmp"
 	var f := FileAccess.open(tmp_path, FileAccess.WRITE)
@@ -64,11 +56,14 @@ static func _read(slot: String, dir: String) -> Dictionary:
 	return d
 
 
+static func was_offline(slot: String, dir := DIR) -> bool:
+	return bool(_read(slot, dir).get("offline", false))
+
+
 static func exists(slot: String, dir := DIR) -> bool:
 	return not _read(slot, dir).is_empty()
 
 
-## The state in `slot`, or null (missing / corrupt / written by a newer build).
 static func load_state(slot: String, dir := DIR) -> GalaxyState:
 	var d := _read(slot, dir)
 	if d.is_empty():
@@ -82,7 +77,6 @@ static func load_state(slot: String, dir := DIR) -> GalaxyState:
 	return s
 
 
-## One line for the slot list: "Clone Wars · Republic · Turn 5 · 2026-09-20 14:30", or "".
 static func describe(slot: String, dir := DIR) -> String:
 	var d := _read(slot, dir)
 	if d.is_empty():

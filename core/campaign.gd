@@ -1,17 +1,19 @@
 class_name CampaignDef
 extends RefCounted
 
-## One playable campaign — an era, its two factions, and where its map data lives. Pure
-## data read from data/campaigns.json by bridge/content_loader.gd; core/ never does the
-## file I/O itself.
 
 var id: StringName = &""
 var display_name: String = ""
 var era: StringName = &""
-var factions: Array[StringName] = []      ## exactly two — [light_side, dark_side] order not assumed
-var light_side: StringName = &""          ## the faction that is KYBER Team 1 on its levels
-var planets_path: String = ""             ## res:// path to this campaign's planets.json
-var maps_path: String = ""                ## res:// path to this campaign's maps.json
+var factions: Array[StringName] = []
+var light_side: StringName = &""
+var planets_path: String = ""
+var maps_path: String = ""
+var cross_era: bool = false
+var offline_only: bool = false
+
+const LAYOUT_CENTER := Vector2(500.0, 400.0)
+const LAYOUT_HALF := Vector2(400.0, 330.0)
 
 
 static func from_dict(d: Dictionary) -> CampaignDef:
@@ -24,10 +26,15 @@ static func from_dict(d: Dictionary) -> CampaignDef:
 	c.light_side = StringName(d.get("light_side", c.factions[0] if not c.factions.is_empty() else ""))
 	c.planets_path = String(d.get("planets", ""))
 	c.maps_path = String(d.get("maps", ""))
+	c.cross_era = bool(d.get("cross_era", false))
+	c.offline_only = bool(d.get("offline_only", false))
 	return c
 
 
-## The other of this campaign's two factions.
+static func layout_from_position(pos: Vector2) -> Vector2:
+	return Vector2((pos.x - LAYOUT_CENTER.x) / LAYOUT_HALF.x, (LAYOUT_CENTER.y - pos.y) / LAYOUT_HALF.y)
+
+
 func other_faction(faction: StringName) -> StringName:
 	for f in factions:
 		if f != faction:

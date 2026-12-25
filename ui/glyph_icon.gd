@@ -1,10 +1,6 @@
 class_name GlyphIcon
 extends Control
 
-## One controller glyph, drawn procedurally so there are no image assets to import and the
-## mark stays crisp at any window size. Face buttons are vector shapes/letters in the
-## platform's own colours; shoulders, triggers, and system buttons are text chips
-## ("L1", "Options", "View"). Everything is derived from ui/controller_glyphs.gd.
 
 var action := ControllerGlyphs.ACTION_CONFIRM
 var style := ControllerGlyphs.Style.GENERIC
@@ -32,7 +28,6 @@ func setup(action_name: String, glyph_style: int, px: float = 20.0) -> void:
 		_text = ControllerGlyphs.chip_text(style, action)
 		_font_size = int(clampf(glyph_px * 0.52, 9.0, 14.0))
 		var w := Tokens.FONT_BOLD.get_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT, -1, _font_size).x
-		# A little extra on the right of the text, and a chip never narrower than it is tall.
 		custom_minimum_size = Vector2(ceilf(maxf(w + glyph_px * 0.55, glyph_px * 1.15)), glyph_px)
 		_chip_style = StyleBoxFlat.new()
 		_chip_style.bg_color = Color(0.11, 0.115, 0.125, 0.92)

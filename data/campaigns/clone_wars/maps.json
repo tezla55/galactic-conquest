@@ -3,169 +3,179 @@
   "_selection": "KyberBridge.choose_map_key: a HOME world (Kamino, Geonosis) is always Galactic Assault. Otherwise trigger 'fleet' when a fleet defends (-> Supremacy); trigger 'garrison' otherwise, narrowed by held_by (the current owner): GA for a Republic world, Blast for a Separatist one, CO-OP for Felucia. Ryloth is always Starfighter Assault (trigger 'any'). A space lane is a capital-ship boarding co-op: the MAP is the defender's ship (defender_faction) and the coop_role is 'attack' (Mode9) when player_faction == request.attacker, 'defend' (ModeDefend) otherwise.",
   "schema_verified": true,
   "maps": [
-    {
-      "key": "kamino_supremacy",
-      "planet": "kamino",
-      "trigger": "fleet",
-      "mode": "supremacy",
-      "display_name": "Kamino — Supremacy",
-      "frostbite_mode": "Mode1",
-      "level_path": "S7_1/Levels/Kamino_03/Kamino_03",
-      "team_one_faction": "republic"
-    },
-    {
-      "key": "kamino_ga",
-      "planet": "kamino",
-      "trigger": "garrison",
-      "mode": "galactic_assault",
-      "display_name": "Kamino — Galactic Assault",
-      "frostbite_mode": "PlanetaryBattles",
-      "level_path": "Levels/MP/Kamino_01/Kamino_01",
-      "team_one_faction": "republic"
-    },
-    {
-      "key": "geonosis_supremacy",
-      "planet": "geonosis",
-      "trigger": "fleet",
-      "mode": "supremacy",
-      "display_name": "Geonosis — Supremacy",
-      "frostbite_mode": "Mode1",
-      "level_path": "S6_2/Geonosis_02/Levels/Geonosis_02/Geonosis_02",
-      "team_one_faction": "republic"
-    },
-    {
-      "key": "geonosis_ga",
-      "planet": "geonosis",
-      "trigger": "garrison",
-      "mode": "galactic_assault",
-      "display_name": "Geonosis — Galactic Assault",
-      "frostbite_mode": "PlanetaryBattles",
-      "level_path": "S5_1/Levels/MP/Geonosis_01/Geonosis_01",
-      "team_one_faction": "republic"
-    },
-    {
-      "key": "naboo_supremacy",
-      "planet": "naboo",
-      "trigger": "fleet",
-      "mode": "supremacy",
-      "display_name": "Naboo — Supremacy",
-      "frostbite_mode": "Mode1",
-      "level_path": "S7_2/Levels/Naboo_03/Naboo_03",
-      "team_one_faction": "republic"
-    },
-    {
-      "key": "naboo_ga",
-      "planet": "naboo",
-      "trigger": "garrison",
-      "held_by": "republic",
-      "mode": "galactic_assault",
-      "display_name": "Naboo — Galactic Assault",
-      "frostbite_mode": "PlanetaryBattles",
-      "level_path": "Levels/MP/Naboo_01/Naboo_01",
-      "team_one_faction": "republic"
-    },
-    {
-      "key": "naboo_blast",
-      "planet": "naboo",
-      "trigger": "garrison",
-      "held_by": "separatist",
-      "mode": "blast",
-      "display_name": "Naboo Palace Hangar — Blast",
-      "frostbite_mode": "Blast",
-      "level_path": "Levels/MP/Naboo_02/Naboo_02",
-      "team_one_faction": "republic"
-    },
-    {
-      "key": "kashyyyk_supremacy",
-      "planet": "kashyyyk",
-      "trigger": "fleet",
-      "mode": "supremacy",
-      "display_name": "Kashyyyk — Supremacy",
-      "frostbite_mode": "Mode1",
-      "level_path": "S7/Levels/Kashyyyk_02/Kashyyyk_02",
-      "team_one_faction": "republic"
-    },
-    {
-      "key": "kashyyyk_ga",
-      "planet": "kashyyyk",
-      "trigger": "garrison",
-      "held_by": "republic",
-      "mode": "galactic_assault",
-      "display_name": "Kashyyyk — Galactic Assault",
-      "frostbite_mode": "PlanetaryBattles",
-      "level_path": "Levels/MP/Kashyyyk_01/Kashyyyk_01",
-      "team_one_faction": "republic"
-    },
-    {
-      "key": "kashyyyk_blast",
-      "planet": "kashyyyk",
-      "trigger": "garrison",
-      "held_by": "separatist",
-      "mode": "blast",
-      "display_name": "Kashyyyk — Blast",
-      "frostbite_mode": "Blast",
-      "level_path": "Levels/MP/Kashyyyk_01/Kashyyyk_01",
-      "team_one_faction": "republic"
-    },
-    {
-      "key": "felucia_supremacy",
-      "planet": "felucia",
-      "trigger": "fleet",
-      "mode": "supremacy",
-      "display_name": "Felucia — Supremacy",
-      "frostbite_mode": "Mode1",
-      "level_path": "S8/Felucia/Levels/MP/Felucia_01/Felucia_01",
-      "team_one_faction": "republic"
-    },
-    {
-      "key": "felucia_coop",
-      "planet": "felucia",
-      "trigger": "garrison",
-      "mode": "coop",
-      "display_name": "Felucia — CO-OP",
-      "frostbite_mode": "Mode9",
-      "level_path": "S8/Felucia/Levels/MP/Felucia_01/Felucia_01",
-      "team_one_faction": "republic"
-    },
-    {
-      "key": "coop_venator_defend",
-      "mode": "coop",
-      "coop_role": "defend",
-      "display_name": "Republic Venator — Co-Op Defense",
-      "frostbite_mode": "ModeDefend",
-      "level_path": "S7_1/Levels/Kamino_03/Kamino_03",
-      "defender_faction": "republic",
-      "team_one_faction": "republic"
-    },
-    {
-      "key": "coop_venator_attack",
-      "mode": "coop",
-      "coop_role": "attack",
-      "display_name": "Republic Venator — Co-Op Attack",
-      "frostbite_mode": "Mode9",
-      "level_path": "S7_1/Levels/Kamino_03/Kamino_03",
-      "defender_faction": "republic",
-      "team_one_faction": "republic"
-    },
-    {
-      "key": "coop_dreadnought_defend",
-      "mode": "coop",
-      "coop_role": "defend",
-      "display_name": "Separatist Dreadnought - Co-Op Defense",
-      "frostbite_mode": "ModeDefend",
-      "level_path": "S6_2/Geonosis_02/Levels/Geonosis_02/Geonosis_02",
-      "defender_faction": "separatist",
-      "team_one_faction": "republic"
-    },
-    {
-      "key": "coop_dreadnought_attack",
-      "mode": "coop",
-      "coop_role": "attack",
-      "display_name": "Separatist Dreadnought - Co-Op Attack",
-      "frostbite_mode": "Mode9",
-      "level_path": "S6_2/Geonosis_02/Levels/Geonosis_02/Geonosis_02",
-      "defender_faction": "separatist",
-      "team_one_faction": "republic"
-    }
+	{
+	  "key": "kamino_supremacy",
+	  "planet": "kamino",
+	  "trigger": "fleet",
+	  "mode": "supremacy",
+	  "display_name": "Kamino — Supremacy",
+	  "frostbite_mode": "Mode1",
+	  "level_path": "S7_1/Levels/Kamino_03/Kamino_03",
+	  "team_one_faction": "republic"
+	},
+	{
+	  "key": "kamino_ga",
+	  "planet": "kamino",
+	  "trigger": "garrison",
+	  "mode": "galactic_assault",
+	  "display_name": "Kamino — Galactic Assault",
+	  "frostbite_mode": "PlanetaryBattles",
+	  "level_path": "Levels/MP/Kamino_01/Kamino_01",
+	  "team_one_faction": "republic"
+	},
+	{
+	  "key": "geonosis_supremacy",
+	  "planet": "geonosis",
+	  "trigger": "fleet",
+	  "mode": "supremacy",
+	  "display_name": "Geonosis — Supremacy",
+	  "frostbite_mode": "Mode1",
+	  "level_path": "S6_2/Geonosis_02/Levels/Geonosis_02/Geonosis_02",
+	  "team_one_faction": "republic"
+	},
+	{
+	  "key": "geonosis_ga",
+	  "planet": "geonosis",
+	  "trigger": "garrison",
+	  "mode": "galactic_assault",
+	  "display_name": "Geonosis — Galactic Assault",
+	  "frostbite_mode": "PlanetaryBattles",
+	  "level_path": "S5_1/Levels/MP/Geonosis_01/Geonosis_01",
+	  "team_one_faction": "republic"
+	},
+	{
+	  "key": "naboo_supremacy",
+	  "planet": "naboo",
+	  "trigger": "fleet",
+	  "mode": "supremacy",
+	  "display_name": "Naboo — Supremacy",
+	  "frostbite_mode": "Mode1",
+	  "level_path": "S7_2/Levels/Naboo_03/Naboo_03",
+	  "team_one_faction": "republic"
+	},
+	{
+	  "key": "naboo_ga",
+	  "planet": "naboo",
+	  "trigger": "garrison",
+	  "held_by": "republic",
+	  "mode": "galactic_assault",
+	  "display_name": "Naboo — Galactic Assault",
+	  "frostbite_mode": "PlanetaryBattles",
+	  "level_path": "Levels/MP/Naboo_01/Naboo_01",
+	  "team_one_faction": "republic"
+	},
+	{
+	  "key": "naboo_blast",
+	  "planet": "naboo",
+	  "trigger": "garrison",
+	  "held_by": "separatist",
+	  "mode": "blast",
+	  "display_name": "Naboo Palace Hangar — Blast",
+	  "frostbite_mode": "Blast",
+	  "level_path": "Levels/MP/Naboo_02/Naboo_02",
+	  "team_one_faction": "republic"
+	},
+	{
+	  "key": "kashyyyk_supremacy",
+	  "planet": "kashyyyk",
+	  "trigger": "fleet",
+	  "mode": "supremacy",
+	  "display_name": "Kashyyyk — Supremacy",
+	  "frostbite_mode": "Mode1",
+	  "level_path": "S7/Levels/Kashyyyk_02/Kashyyyk_02",
+	  "team_one_faction": "republic"
+	},
+	{
+	  "key": "kashyyyk_ga",
+	  "planet": "kashyyyk",
+	  "trigger": "garrison",
+	  "held_by": "republic",
+	  "mode": "galactic_assault",
+	  "display_name": "Kashyyyk — Galactic Assault",
+	  "frostbite_mode": "PlanetaryBattles",
+	  "level_path": "Levels/MP/Kashyyyk_01/Kashyyyk_01",
+	  "team_one_faction": "republic"
+	},
+	{
+	  "key": "kashyyyk_blast",
+	  "planet": "kashyyyk",
+	  "trigger": "garrison",
+	  "held_by": "separatist",
+	  "mode": "blast",
+	  "display_name": "Kashyyyk — Blast",
+	  "frostbite_mode": "Blast",
+	  "level_path": "Levels/MP/Kashyyyk_01/Kashyyyk_01",
+	  "team_one_faction": "republic"
+	},
+	{
+	  "key": "felucia_supremacy",
+	  "planet": "felucia",
+	  "trigger": "fleet",
+	  "mode": "supremacy",
+	  "display_name": "Felucia — Supremacy",
+	  "frostbite_mode": "Mode1",
+	  "level_path": "S8/Felucia/Levels/MP/Felucia_01/Felucia_01",
+	  "team_one_faction": "republic"
+	},
+	{
+	  "key": "felucia_coop",
+	  "planet": "felucia",
+	  "trigger": "garrison",
+	  "mode": "coop",
+	  "display_name": "Felucia — CO-OP",
+	  "frostbite_mode": "Mode9",
+	  "level_path": "S8/Felucia/Levels/MP/Felucia_01/Felucia_01",
+	  "team_one_faction": "republic"
+	},
+	{
+	  "key": "coop_venator_defend",
+	  "mode": "coop",
+	  "coop_role": "defend",
+	  "display_name": "Republic Venator — Co-Op Defense",
+	  "frostbite_mode": "ModeDefend",
+	  "level_path": "S7_1/Levels/Kamino_03/Kamino_03",
+	  "defender_faction": "republic",
+	  "team_one_faction": "republic"
+	},
+	{
+	  "key": "coop_venator_attack",
+	  "mode": "coop",
+	  "coop_role": "attack",
+	  "display_name": "Republic Venator — Co-Op Attack",
+	  "frostbite_mode": "Mode9",
+	  "level_path": "S7_1/Levels/Kamino_03/Kamino_03",
+	  "defender_faction": "republic",
+	  "team_one_faction": "republic"
+	},
+	{
+	  "key": "coop_dreadnought_defend",
+	  "mode": "coop",
+	  "coop_role": "defend",
+	  "display_name": "Separatist Dreadnought - Co-Op Defense",
+	  "frostbite_mode": "ModeDefend",
+	  "level_path": "S6_2/Geonosis_02/Levels/Geonosis_02/Geonosis_02",
+	  "defender_faction": "separatist",
+	  "team_one_faction": "republic"
+	},
+	{
+	  "key": "coop_dreadnought_attack",
+	  "mode": "coop",
+	  "coop_role": "attack",
+	  "display_name": "Separatist Dreadnought - Co-Op Attack",
+	  "frostbite_mode": "Mode9",
+	  "level_path": "S6_2/Geonosis_02/Levels/Geonosis_02/Geonosis_02",
+	  "defender_faction": "separatist",
+	  "team_one_faction": "republic"
+	},
+	{
+	  "key": "space_battle",
+	  "planet": "",
+	  "trigger": "space",
+	  "mode": "starfighter_assault",
+	  "display_name": "Ryloth — Starfighter Assault",
+	  "frostbite_mode": "SpaceBattle",
+	  "level_path": "Levels/Space/SB_DroidBattleShip_01/SB_DroidBattleShip_01",
+	  "team_one_faction": "republic"
+	}
   ]
 }

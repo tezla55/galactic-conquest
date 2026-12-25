@@ -1,14 +1,6 @@
 class_name KyberLink
 extends RefCounted
 
-## Persistent, bidirectional link to the gc_result plugin's TCP socket.
-##
-## GC → plugin: newline-delimited text commands ("load <level> <mode>", "ping") — the
-## plugin has a JSON writer but no parser, so keep this side plain.
-## plugin → GC: newline-delimited JSON ({"type":"gc_result"|"level"|"hello"|"pong",…}).
-##
-## RefCounted. Poll it every frame. Auto-reconnects while it wants a connection, so it
-## links up whenever the plugin starts listening (i.e. once the user hosts a match).
 
 enum Status { OFFLINE, CONNECTING, ONLINE }
 
@@ -16,27 +8,24 @@ const DEFAULT_HOST := "127.0.0.1"
 const DEFAULT_PORT := 45702
 const RECONNECT_INTERVAL_MS := 3000
 
-## Must match PLUGIN_BUILD in bridge/kyber_plugin/gc_result/server/__init__.lua. If the
-## connected plugin reports a different build the user is running a stale copy — KYBER was
-## not (re)launched from GC after the plugin changed. Bump both together.
-const EXPECTED_PLUGIN_BUILD := "2026-11-03a"
+const EXPECTED_PLUGIN_BUILD := "2026-12-24m"
 
 var status: int = Status.OFFLINE
 var last_level: Dictionary = {}
-var last_result: Dictionary = {}   ## Most recent gc_result seen (diagnostics).
-## The build string the connected plugin reported in its `hello`, or "" before one arrives.
-## A mismatch means KYBER is still running a plugin packaged by an older GC build.
+var last_result: Dictionary = {}
 var plugin_build: String = ""
 
-## Non-result control messages from the plugin (load_ack / load_failed), FIFO. main.gd
-## drains this each frame to drive the "did the battle actually load in SWBF2?" flow.
 var _events: Array[Dictionary] = []
+var hero_price_status: String = ""
+
+var _hero_violations: Array[Dictionary] = []
 
 var _peer := StreamPeerTCP.new()
 var _host := DEFAULT_HOST
 var _port := DEFAULT_PORT
 var _in_buf := ""
 var _results: Array[Dictionary] = []
+var _ship_failed_team: int = 0
 var _last_seq := 0
 var _next_retry_ms := 0
 var _want := false
@@ -59,10 +48,6 @@ func is_online() -> bool:
 	return status == Status.ONLINE
 
 
-## Independent check of whether a gc_result plugin is listening on the default port.
-## Unlike is_online(), this does not require THIS GC process's own link to have connected
-## yet — the plugin binds its socket at load, while its accept loop may not run until a
-## hosted match, so the link can legitimately still be OFFLINE in the wizard.
 static func plugin_listening() -> bool:
 	var peer := StreamPeerTCP.new()
 	if peer.connect_to_host(DEFAULT_HOST, DEFAULT_PORT) != OK:
@@ -81,9 +66,6 @@ static func plugin_listening() -> bool:
 	return false
 
 
-## Skip the reconnect back-off and try immediately. Used when the UI is about to tell the
-## player a running KYBER has no plugin — the first attempt may have happened before KYBER's
-## plugin started listening.
 func retry_now() -> void:
 	if not _want:
 		return
@@ -115,7 +97,6 @@ func poll() -> void:
 			_next_retry_ms = Time.get_ticks_msec() + RECONNECT_INTERVAL_MS
 
 
-## "load <level> <mode> [botsT1 botsT2 [aimT1 aimT2 [bpT1 bpT2 [maxSec margin]]]]"
 static func compose_load(level_path: String, frostbite_mode: String,
 		bots_t1 := 0, bots_t2 := 0, aim_t1 := -1.0, aim_t2 := -1.0, bp_t1 := 0, bp_t2 := 0,
 		max_s := 0, margin := 0) -> String:
@@ -144,21 +125,25 @@ static func compose_end(winner := 0) -> String:
 	return "end" if winner == 0 else "end %d" % winner
 
 
-## End the running match now. winner 0 = let the kill tally decide; 1 / 2 = force a
-## team (for testing the win/loss round-trip without playing 20 minutes).
 func end_match(winner := 0) -> bool:
 	return send_line(compose_end(winner))
 
 
-## Match over and GC has the result: tell the plugin to skip KYBER's own (crash-prone) end-of-round
-## sequence with a single Restart. See the plugin's `restart` verb.
+static func compose_boarding(params: Dictionary) -> String:
+	if params.is_empty():
+		return "boarding off"
+	return "boarding %d %d %d %d" % [int(bool(params["help_t1"])), int(bool(params["help_t2"])),
+		int(params["share_t1"]), int(params["share_t2"])]
+
+
+func send_boarding(params: Dictionary) -> bool:
+	return send_line(compose_boarding(params))
+
+
 func restart_match() -> bool:
 	return send_line("restart")
 
 
-## Tell the plugin whether to suppress the natural end-of-round. Only the Clone Wars /
-## Sequel Era capital-ship Supremacy does; send it before `load` so the plugin applies it
-## with the rest of the start commands. `auto` hands the decision back to the plugin's mode.
 static func compose_stop_eor(on: bool) -> String:
 	return "stopeor %d" % (1 if on else 0)
 
@@ -171,12 +156,42 @@ static func compose_teamid(player_id: int, team: int) -> String:
 	return "teamid %d %d" % [player_id, team]
 
 
-## Pin one specific human (by EA player id, from the "<name> (<id>) successfully
-## authenticated" line in KYBER's own log — see bridge/kyber_ea_id.gd) to a team. Used for
-## online two-player, where two real humans need two different teams and the plain
-## `humanteam` (a single shared value) can't express that; `team` 0 un-pins that one id.
 func send_teamid(player_id: int, team: int) -> bool:
 	return send_line(compose_teamid(player_id, team))
+
+
+static func compose_herogate(allow: Dictionary) -> String:
+	var parts: Array[String] = []
+	for team in [1, 2]:
+		if not allow.has(team) or allow[team] == null:
+			parts.append("all")
+		elif (allow[team] as Array).is_empty():
+			parts.append("none")
+		else:
+			var frags: Array[String] = []
+			for f in allow[team]:
+				var s := String(f).to_lower().strip_edges().replace(",", "").replace(" ", "")
+				if not s.is_empty() and not frags.has(s):
+					frags.append(s)
+			parts.append(",".join(frags) if not frags.is_empty() else "none")
+	if parts[0] == "all" and parts[1] == "all":
+		return "herogate off"
+	return "herogate %s %s" % [parts[0], parts[1]]
+
+
+static func compose_herogate_line(allow: Dictionary, price_gate: bool) -> String:
+	var line := compose_herogate(allow)
+	if line != "herogate off" and not price_gate:
+		line += " noprice"
+	return line
+
+
+func send_herogate(allow: Dictionary, price_gate: bool = true) -> bool:
+	return send_line(compose_herogate_line(allow, price_gate))
+
+
+func take_hero_violation() -> Dictionary:
+	return _hero_violations.pop_front() if not _hero_violations.is_empty() else {}
 
 
 func ping() -> bool:
@@ -199,19 +214,19 @@ func take_result() -> Dictionary:
 	return _results.pop_front() if not _results.is_empty() else {}
 
 
-## A load_ack / load_failed message from the plugin, or {} if none pending.
+func take_ship_failed() -> int:
+	var team := _ship_failed_team
+	_ship_failed_team = 0
+	return team
+
+
 func take_event() -> Dictionary:
 	return _events.pop_front() if not _events.is_empty() else {}
 
 
-## Forget the last "level" message. Call before a fresh `load` so a stale last_level from
-## the previous battle isn't mistaken for the new one having loaded (two battles can pick
-## the same level_path).
 func clear_level() -> void:
 	last_level = {}
 
-
-# --- internals (also the test seam: _ingest takes raw text) ------------------
 
 func _open() -> void:
 	_peer = StreamPeerTCP.new()
@@ -252,6 +267,9 @@ func _handle_line(line: String) -> void:
 			_results.append(msg)
 			last_result = msg
 			GcLog.note("kyber", "result received (seq %d)" % seq)
+		"ship_failed":
+			_ship_failed_team = int(msg.get("attacker_team", 0))
+			GcLog.note("kyber", "capital-ship boarding failed (team %d)" % _ship_failed_team)
 		"level":
 			last_level = msg
 			GcLog.note("kyber", "match running: %s / %s" % [msg.get("mode", "?"), msg.get("map", "?")])
@@ -265,8 +283,6 @@ func _handle_line(line: String) -> void:
 			_events.append(msg)
 			GcLog.note("kyber", "load failed: %s" % msg.get("reason", "SWBF2 did not switch maps"))
 		"hello":
-			# A fresh plugin session restarts its seq at 1, so a stale _last_seq from a
-			# previous KYBER run would drop the new session's first result as a duplicate.
 			_last_seq = 0
 			var build := String(msg.get("build", "unknown"))
 			plugin_build = build
@@ -274,6 +290,13 @@ func _handle_line(line: String) -> void:
 				GcLog.note("kyber", "plugin connected (build %s)" % build)
 			else:
 				GcLog.note("kyber", "STALE PLUGIN: build %s, GC expects %s — close KYBER and relaunch from KYBER Setup" % [build, EXPECTED_PLUGIN_BUILD])
+		"herogate_violation":
+			_hero_violations.append(msg)
+			GcLog.note("kyber", "hero gate: team %d fielded %s (%s)" % [
+				int(msg.get("team", 0)), String(msg.get("kit", "?")), "bot" if bool(msg.get("is_bot", false)) else "human"])
+		"herogate_prices":
+			hero_price_status = String(msg.get("status", ""))
+			GcLog.note("kyber", "hero price gate: " + hero_price_status)
 		"pong":
 			GcLog.note("kyber", "pong")
 		_:
@@ -285,7 +308,6 @@ func _set_status(s: int) -> void:
 		return
 	var was := status
 	status = s
-	# Only the meaningful transitions — the connect/offline retry churn would flood the log.
 	if s == Status.ONLINE:
 		GcLog.note("kyber", "plugin link established")
 	elif s == Status.OFFLINE and was == Status.ONLINE:

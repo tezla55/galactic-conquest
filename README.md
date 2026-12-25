@@ -68,6 +68,9 @@ This mod was made with the assistance of Claude. That being said, every build wa
 - Mon Calamari cruiser — [StarWars-Universe](https://sketchfab.com/SWU)
 - Republic Venator-class Star Destroyer — [Commander Cody](https://sketchfab.com/CaptainMiguel)
 - Death Star II — [N8](https://sketchfab.com/nathanmlange)
+- First Order Resurgent-class Star Destroyer — [dmitrtihom](https://sketchfab.com/dmitrtihom)
+- Resistance Raddus MC85 Star Cruiser — [dmitrtihom](https://sketchfab.com/dmitrtihom)
+- Imperial Venator-class Star Destroyer — [dmitrtihom](https://sketchfab.com/dmitrtihom)
 
 **Planet and sky textures**
 - Hoth, Endor, Felucia, Geonosis, and Kashyyyk — [Darth Vader666](https://www.moddb.com/members/darthvader666)

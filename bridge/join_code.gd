@@ -1,24 +1,11 @@
 class_name JoinCode
 extends RefCounted
 
-## Turns a host's "IPv4 address + port" into a short, typeable code, and back again — the
-## thing a host reads out loud (or pastes into chat) and a joiner types into GC's own "Join
-## Online Game" screen. This does NOT solve NAT traversal or discovery on its own: it is
-## purely a friendlier encoding of an address the joiner still has to be able to reach
-## directly (the host forwards a port; see bridge/gc_net.gd's own header for the fuller
-## picture and why a direct-connect was chosen over a relay server for the first version).
-##
-## IPv4 (4 bytes) + port (2 bytes, big-endian) packs into 6 bytes = 48 bits, which Crockford
-## base32 (5 bits/symbol, no ambiguous I/L/O/U characters — chosen so a mis-read/mis-typed
-## character is either obviously wrong or a bad checksum, never a different-but-plausible
-## address) encodes in exactly 10 symbols. Grouped 5+5 with a dash purely for readability
-## ("KRSX7-WQ3TN") — the dash carries no data and is stripped on decode.
 
-const ALPHABET := "0123456789ABCDEFGHJKMNPQRSTVWXYZ"   # Crockford's 32, sans I L O U
+const ALPHABET := "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 const GROUP_SIZE := 5
 
 
-## "" on a non-IPv4 address (IPv6 isn't supported by this scheme) or an out-of-range port.
 static func encode(ipv4: String, port: int) -> String:
 	var octets := ipv4.split(".")
 	if octets.size() != 4:
@@ -36,7 +23,6 @@ static func encode(ipv4: String, port: int) -> String:
 	bytes.append((port >> 8) & 0xFF)
 	bytes.append(port & 0xFF)
 
-	# 6 bytes = 48 bits -> ten 5-bit symbols, most-significant-bit first.
 	var bits := 0
 	var acc := 0
 	var out := ""
@@ -57,9 +43,6 @@ static func encode(ipv4: String, port: int) -> String:
 	return "-".join(grouped)
 
 
-## {"ok": false} on anything that doesn't decode to a plausible IPv4 + port — a mistyped
-## character normally lands outside the alphabet or produces the wrong bit count, not a
-## different-but-valid-looking address.
 static func decode(code: String) -> Dictionary:
 	var cleaned := code.strip_edges().to_upper().replace("-", "").replace(" ", "")
 	if cleaned.length() != 10:
@@ -85,3 +68,27 @@ static func decode(code: String) -> Dictionary:
 	if port < 1:
 		return {"ok": false}
 	return {"ok": true, "ip": ip, "port": port}
+
+
+static func parse_ip_port(text: String, default_port: int = 45703) -> Dictionary:
+	var cleaned := text.strip_edges()
+	if cleaned == "":
+		return {"ok": false}
+	var ip := cleaned
+	var port := default_port
+	var colon := cleaned.find(":")
+	if colon != -1:
+		if cleaned.find(":", colon + 1) != -1:
+			return {"ok": false}
+		ip = cleaned.substr(0, colon).strip_edges()
+		var port_str := cleaned.substr(colon + 1).strip_edges()
+		if not port_str.is_valid_int():
+			return {"ok": false}
+		port = int(port_str)
+	var code := encode(ip, port)
+	if code == "":
+		return {"ok": false}
+	var decoded := decode(code)
+	if not bool(decoded.get("ok", false)):
+		return {"ok": false}
+	return {"ok": true, "ip": String(decoded["ip"]), "port": int(decoded["port"]), "code": code}

@@ -43,7 +43,6 @@
 	  "level_path": "Levels/MP/Hoth_01/Hoth_01",
 	  "team_one_faction": "rebellion"
 	},
-
 	{
 	  "key": "endor_ga",
 	  "planet": "endor",
@@ -66,7 +65,6 @@
 	  "level_path": "Levels/MP/Endor_01/Endor_01",
 	  "team_one_faction": "rebellion"
 	},
-
 	{
 	  "key": "scarif_supremacy",
 	  "planet": "scarif",
@@ -88,7 +86,6 @@
 	  "level_path": "S9_3/Scarif/Levels/MP/Scarif_02/Scarif_02",
 	  "team_one_faction": "rebellion"
 	},
-
 	{
 	  "key": "kessel_coop",
 	  "planet": "kessel",
@@ -121,7 +118,6 @@
 	  "level_path": "S3/Levels/Kessel_01/Kessel_01",
 	  "team_one_faction": "rebellion"
 	},
-
 	{
 	  "key": "yavin_blast",
 	  "planet": "yavin_iv",
@@ -143,7 +139,6 @@
 	  "level_path": "Levels/MP/Yavin_01/Yavin_01",
 	  "team_one_faction": "rebellion"
 	},
-
 	{
 	  "key": "tatooine_supremacy",
 	  "planet": "tatooine",
@@ -186,7 +181,6 @@
 	  "level_path": "Levels/MP/Tatooine_01/Tatooine_01",
 	  "team_one_faction": "rebellion"
 	},
-
 	{
 	  "key": "bespin_blast",
 	  "planet": "bespin",
@@ -197,7 +191,6 @@
 	  "level_path": "S2/Levels/CloudCity_01/CloudCity_01",
 	  "team_one_faction": "rebellion"
 	},
-
 	{
 	  "key": "scarif_supremacy_lane",
 	  "planet": "scarif",
@@ -256,6 +249,16 @@
 	  "team_one_faction": "rebellion",
 	  "trigger": "offline_lane",
 	  "_note": "Offline-only GCW space-lane battle (KYBER uses the lane's Blast). Same verified level as the sequel era's ship co-op; play it under the Original Era option (cross era)."
+	},
+	{
+	  "key": "space_battle",
+	  "planet": "",
+	  "trigger": "space",
+	  "mode": "starfighter_assault",
+	  "display_name": "Endor — Starfighter Assault",
+	  "frostbite_mode": "SpaceBattle",
+	  "level_path": "Levels/Space/SB_Endor_01/SB_Endor_01",
+	  "team_one_faction": "rebellion"
 	}
   ]
 }

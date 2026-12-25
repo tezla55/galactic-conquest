@@ -1,0 +1,240 @@
+{
+  "_note": "Capital-ship boarding bot points, marked in game with tools/kyber_diag_plugin (!obj / !entry). Not yet used by GC. Cores sit on one of two mirrored sides; the defenders' respawn spot tells which. Mark points only while standing there as the ATTACKING side. Ships are named in the plugin (SHIPS).",
+  "share_by_attacker_training": [
+    35,
+    50,
+    65,
+    80
+  ],
+  "ships": [
+    {
+      "ship": "dreadnought",
+      "attacker_team": 1,
+      "marked_on": "S7_2/Levels/Naboo_03/Naboo_03",
+      "marked": "2026-12-01",
+      "arrival_area_seen": [691, 591, 1204],
+      "sides": {
+        "_note": "Side A marked twice (2026-12-01, 2026-12-12). Side B = A mirrored in the centreline z = 1204 (through the attackers' arrival): UNVERIFIED.",
+        "A": {
+          "defender_spawn": [894, 591, 1233],
+          "objectives": [
+            [805.0, 588.0, 1294.4],
+            [811.0, 588.0, 1291.1],
+            [816.5, 588.0, 1294.2]
+          ],
+          "entries": [
+            [767.6, 595.6, 1232.4],
+            [802.5, 595.6, 1198.6],
+            [831.2, 590.5, 1189.7]
+          ]
+        },
+        "B": {
+          "defender_spawn": [894, 591, 1174],
+          "mirrored_unverified": true,
+          "objectives": [
+            [805.0, 588.0, 1113.6],
+            [811.0, 588.0, 1116.9],
+            [816.5, 588.0, 1113.8]
+          ],
+          "entries": [
+            [767.6, 595.6, 1175.6],
+            [802.5, 595.6, 1209.4],
+            [831.2, 590.5, 1218.3]
+          ]
+        }
+      }
+    },
+    {
+      "ship": "venator",
+      "attacker_team": 2,
+      "marked_on": "S7_2/Levels/Naboo_03/Naboo_03",
+      "marked": "2026-12-01",
+      "arrival_area_seen": [830, 624, -800],
+      "sides": {
+        "_note": "Cores are on one of two mirrored sides; the defenders' respawn spot tells which.",
+        "A": {
+          "defender_spawn": [1008, 622, -775],
+          "objectives": [
+            [895.0, 632.2, -633.1],
+            [914.8, 632.1, -597.3],
+            [932.2, 632.2, -636.6]
+          ],
+          "entries": [
+            [980.9, 632.1, -736.9],
+            [923.4, 632.1, -748.0],
+            [860.4, 632.1, -726.5]
+          ]
+        },
+        "B": {
+          "defender_spawn": [1008, 622, -835],
+          "objectives": [
+            [895.0, 632.2, -966.9],
+            [914.8, 632.1, -1002.7],
+            [932.2, 632.2, -963.4]
+          ],
+          "entries": [
+            [980.9, 632.1, -863.1],
+            [924.3, 632.1, -859.5],
+            [853.0, 632.1, -878.6]
+          ]
+        }
+      }
+    },
+    {
+      "ship": "dreadnoughtkashyyyk",
+      "map": "Kashyyyk",
+      "attacker_team": 1,
+      "attacker_faction": "Republic",
+      "marked_on": "Kashyyyk",
+      "arrival_area_seen": [2144, 438, -404],
+      "centreline_through_arrival_direction": [1.0, 0.0],
+      "sides": {
+        "_note": "Marked 2026-12-14 as Republic attackers. Same shape as the Naboo Dreadnought, moved only.",
+        "A": {
+          "defender_spawn": [2349, 438, -373],
+          "objectives": [
+            [2259.3, 435.5, -311.8],
+            [2265.5, 435.5, -314.6],
+            [2271.3, 435.5, -312.1]
+          ],
+          "entries": [
+            [2222.0, 443.2, -374.5],
+            [2265.6, 443.2, -405.0],
+            [2283.5, 438.0, -406.5]
+          ]
+        },
+        "B": "A reflected in the centreline (mirrored, unverified)"
+      }
+    },
+    {
+      "ship": "venatorkashyyyk",
+      "map": "Kashyyyk",
+      "attacker_team": 2,
+      "attacker_faction": "CIS",
+      "marked_on": "Kashyyyk",
+      "arrival_area_seen": [1371, 446, -487],
+      "centreline_through_arrival_direction": [-0.01, 1.0],
+      "sides": {
+        "_note": "Marked 2026-12-14 as CIS attackers. The Naboo Venator turned 90 degrees, so the centreline runs along z, at x = 1377.5 (from paired defender spawns, 2026-12-16), not the x = 1371 where attackers arrive.",
+        "A": {
+          "defender_spawn": [1347, 443, -306],
+          "objectives": [
+            [1210.1, 453.5, -384.2],
+            [1170.1, 453.4, -401.7],
+            [1205.2, 453.5, -421.6]
+          ],
+          "entries": [
+            [1282.5, 453.4, -429.2],
+            [1295.9, 453.4, -440.5],
+            [1301.0, 453.4, -358.9],
+            [1362.9, 445.8, -339.5]
+          ]
+        },
+        "B": "A reflected in the centreline (mirrored, unverified)"
+      }
+    },
+    {
+      "ship": "dreadnoughtfelucia",
+      "map": "Felucia",
+      "attacker_team": 1,
+      "attacker_faction": "Republic",
+      "marked_on": "Felucia",
+      "arrival_area_seen": [530, 571, 612],
+      "centreline_through_arrival_direction": [0.85, -0.53],
+      "sides": {
+        "_note": "Marked 2026-12-14 as Republic attackers (typed as dreadnoughtkashyyyk by mistake, renamed). Turned ~32 degrees.",
+        "A": {
+          "defender_spawn": [720, 571, 529],
+          "objectives": [
+            [685.3, 568.1, 622.1],
+            [679.4, 568.1, 623.1],
+            [675.7, 568.1, 628.5]
+          ],
+          "entries": [
+            [637.2, 575.8, 544.3],
+            [610.9, 575.8, 595.4],
+            [641.1, 570.7, 527.8]
+          ]
+        },
+        "B": "A reflected in the centreline (mirrored, unverified)"
+      }
+    },
+    {
+      "ship": "venatorfelucia",
+      "map": "Felucia",
+      "attacker_team": 2,
+      "attacker_faction": "CIS",
+      "marked_on": "Felucia",
+      "arrival_area_seen": [-363, 566, -463],
+      "centreline_through_arrival_direction": [1.0, 0.0],
+      "sides": {
+        "_note": "Marked 2026-12-14 as CIS attackers. Arrival and centreline SEEN 2026-12-24 (core stage start): attackers (-363,566,-463), defenders (-206,563,-554) and (-206,573,-372), mirror images about z=-463.",
+        "A": {
+          "defender_spawn": [-206, 563, -554],
+          "objectives": [
+            [-386.2, 573.5, -664.3],
+            [-424.2, 573.4, -684.1],
+            [-418.3, 573.5, -644.0]
+          ],
+          "entries": [
+            [-378.5, 573.4, -561.2],
+            [-324.6, 573.4, -570.9],
+            [-299.3, 573.4, -614.9]
+          ]
+        },
+        "B": "A reflected in the centreline (mirrored, unverified)"
+      }
+    },
+    {
+      "ship": "firstorderjakku",
+      "map": "Jakku, Takodana, Ajan Kloss (same coordinates)",
+      "marked_on": "Jakku",
+      "attacker_team": 1,
+      "attacker_faction": "Resistance",
+      "arrival_area_seen": [-153, 1646, -90],
+      "sides": {
+        "_note": "Linear ship: one core, no mirrored sides. Marked 2026-12-14.",
+        "A": {
+          "objectives": [
+            [-268.7, 1650.0, -91.0]
+          ],
+          "entries": [
+            [-219.0, 1648.3, -48.1],
+            [-194.2, 1648.3, -89.9],
+            [-214.4, 1648.3, -142.1],
+            [-222.4, 1648.3, -144.5],
+            [-219.1, 1652.1, -109.7],
+            [-219.6, 1648.3, -36.4],
+            [-197.6, 1648.3, -142.8]
+          ]
+        }
+      }
+    },
+    {
+      "ship": "mc85jakku",
+      "map": "Jakku, Takodana, Ajan Kloss (same coordinates)",
+      "marked_on": "Jakku",
+      "attacker_team": 2,
+      "attacker_faction": "First Order",
+      "arrival_area_seen": [-146, 1568, -711],
+      "sides": {
+        "_note": "Linear ship: one core, no mirrored sides. Marked 2026-12-14.",
+        "A": {
+          "objectives": [
+            [-250.0, 1564.0, -710.2]
+          ],
+          "entries": [
+            [-233.5, 1563.9, -743.0],
+            [-204.2, 1565.2, -719.8],
+            [-206.4, 1565.2, -679.7],
+            [-193.6, 1566.5, -722.5],
+            [-195.1, 1566.5, -694.9],
+            [-209.5, 1566.5, -651.2],
+            [-168.0, 1566.5, -723.1],
+            [-192.8, 1567.7, -708.8]
+          ]
+        }
+      }
+    }
+  ]
+}

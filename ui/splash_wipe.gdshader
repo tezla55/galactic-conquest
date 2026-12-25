@@ -1,12 +1,5 @@
 shader_type canvas_item;
 
-// Star-Wars-style launch wipe. The overlay is opaque black at first; the logo is fitted,
-// centred and revealed left-to-right behind a soft seam. On the way out a second soft seam
-// sweeps left-to-right and makes the entire overlay (black + logo) transparent, revealing
-// the start screen behind it. Nothing here is a hard edge.
-//
-// `wipe` and `exit` run a little past 0..1 so the logo/overlay are fully hidden/revealed at
-// the ends of their tweens.
 
 uniform sampler2D logo_texture : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec2 screen_size = vec2(1600.0, 900.0);
@@ -33,8 +26,6 @@ void fragment() {
 		tex = texture(logo_texture, logo_uv);
 	}
 
-	// Seams are only drawn while their position is actually on screen, so the blank start
-	// and fully-revealed hold never show a residual bright band at an edge.
 	float on_screen = step(0.0, wipe) * step(wipe, 1.0);
 	float reveal = 1.0 - smoothstep(wipe - softness, wipe + softness, UV.x);
 	float reveal_seam = exp(-pow((UV.x - wipe) / softness, 2.0)) * on_screen;

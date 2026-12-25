@@ -145,6 +145,16 @@
       "level_path": "S9_3/COOP_NT_FOSD/COOP_NT_FOSD",
       "defender_faction": "first_order",
       "team_one_faction": "resistance"
+    },
+    {
+      "key": "space_battle",
+      "planet": "",
+      "trigger": "space",
+      "mode": "starfighter_assault",
+      "display_name": "Resurgent — Starfighter Assault",
+      "frostbite_mode": "SpaceBattle",
+      "level_path": "Levels/Space/SB_Resurgent_01/SB_Resurgent_01",
+      "team_one_faction": "resistance"
     }
   ]
 }

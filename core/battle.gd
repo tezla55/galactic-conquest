@@ -1,13 +1,6 @@
 class_name Battle
 extends RefCounted
 
-## The two objects that cross the boundary between the campaign and KYBER.
-##
-## A Request says "these forces are contesting this world." It carries no knowledge
-## of maps, modes, bot counts or Docker. Turning it into something Battlefront can
-## run is the bridge's job, and turning the outcome back into a Result is the
-## bridge's job too. Keep it that way: core/ must never learn what a map rotation is.
-
 
 class Request extends RefCounted:
 	var id: String = ""
@@ -17,20 +10,14 @@ class Request extends RefCounted:
 	var attacker_fleet_id: StringName = &""
 	var attacker_strength: int = 0
 	var defender_strength: int = 0
-	## The reinforcement tier of the fleet on each side, and the defending fleet's own
-	## strength (0 when only a garrison defends). The bridge turns these into each side's
-	## bot count and aim — a side with no fleet gets the bare minimum and the basic aim.
 	var attacker_reinforcement: int = 0
 	var defender_reinforcement: int = 0
 	var defender_fleet_strength: int = 0
-	## Combat Training level on each side's fleet (0..2) — the bridge turns it into that
-	## team's bot aim.
 	var attacker_training: int = 0
 	var defender_training: int = 0
 	var turn: int = 0
-	## For a GCW space-lane battle only: which of the two adjacent planets' Blast maps the
-	## player chose to fight on (a `maps.json` key). Empty until picked / not a lane battle.
 	var lane_map_key: String = ""
+	var space_battle: bool = false
 
 	func to_dict() -> Dictionary:
 		return {
@@ -48,6 +35,7 @@ class Request extends RefCounted:
 			"defender_training": defender_training,
 			"turn": turn,
 			"lane_map_key": lane_map_key,
+			"space_battle": space_battle,
 		}
 
 	static func from_dict(d: Dictionary) -> Request:
@@ -66,6 +54,7 @@ class Request extends RefCounted:
 		r.defender_training = int(d.get("defender_training", int(bool(d.get("defender_has_training", false)))))
 		r.turn = int(d.get("turn", 0))
 		r.lane_map_key = String(d.get("lane_map_key", ""))
+		r.space_battle = bool(d.get("space_battle", false))
 		return r
 
 
@@ -74,11 +63,9 @@ class Result extends RefCounted:
 	var victor: StringName = Faction.NEUTRAL
 	var attacker_losses: int = 0
 	var defender_losses: int = 0
-	var completed: bool = false   ## False if the match was abandoned or never finished.
-	## Which side walked away, when `completed` is false. That side's fleet is destroyed —
-	## abandoning is a forfeit, not a free reposition. NEUTRAL means "nobody in particular"
-	## (an unreadable/stuck match), which spends the turn without destroying anything.
+	var completed: bool = false
 	var abandoned_by: StringName = Faction.NEUTRAL
+	var loser_retreats: bool = false
 
 	func to_dict() -> Dictionary:
 		return {
@@ -88,6 +75,7 @@ class Result extends RefCounted:
 			"defender_losses": defender_losses,
 			"completed": completed,
 			"abandoned_by": String(abandoned_by),
+			"loser_retreats": loser_retreats,
 		}
 
 	static func from_dict(d: Dictionary) -> Result:
@@ -98,10 +86,9 @@ class Result extends RefCounted:
 		r.defender_losses = int(d.get("defender_losses", 0))
 		r.completed = bool(d.get("completed", false))
 		r.abandoned_by = StringName(d.get("abandoned_by", Faction.NEUTRAL))
+		r.loser_retreats = bool(d.get("loser_retreats", false))
 		return r
 
 
-## Deterministic identifier. Same campaign situation always yields the same id, so a
-## result parsed out of a log can be matched back to the request that caused it.
 static func make_request_id(turn: int, planet_id: StringName, fleet_id: StringName) -> String:
 	return "t%d-%s-%s" % [turn, String(planet_id), String(fleet_id)]
