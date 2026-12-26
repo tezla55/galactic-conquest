@@ -4,7 +4,7 @@
 
 ## A strategic campaign layer for STAR WARS Battlefront II (2017)
 
-Play using the .exe file in Releases or [play the offline version in your browser.](https://tezla55.github.io/galactic-conquest/)
+Play using the .exe file in [Releases](https://github.com/tezla55/galactic-conquest/releases/tag/1.1) or [play the offline version in your browser.](https://tezla55.github.io/galactic-conquest/)
 
 ## What's New in 1.1?
 - **Capital Ship Boarding**: Board and defend fleets when playing Supremacy in your campaign. The winner of the ground battle wins the planet, but the fleet escapes to their home world if the capital ship attack fails.
