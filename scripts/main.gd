@@ -3023,7 +3023,8 @@ func _on_options_pressed() -> void:
 	more_toggle.toggled.connect(func(on: bool):
 		GcPrefs.set_show_online_more_menu(on)
 		_refresh())
-	col.add_child(more_toggle)
+	if not GcPrefs.offline_only():
+		col.add_child(more_toggle)
 	var close := Button.new()
 	close.text = "Close"
 	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -3356,7 +3357,8 @@ func _build_log_modal() -> void:
 	more_toggle.toggled.connect(func(on: bool):
 		GcPrefs.set_show_online_more_menu(on)
 		_refresh())
-	col.add_child(more_toggle)
+	if not GcPrefs.offline_only():
+		col.add_child(more_toggle)
 
 	var autoapply_toggle := CheckBox.new()
 	autoapply_toggle.text = "Auto-apply a clear KYBER result [debug]"
@@ -4070,7 +4072,7 @@ func _build_campaign_wizard(col: VBoxContainer, allow_close: bool, on_close: Cal
 		iao.scroll_active = false
 		iao.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		iao.add_theme_color_override("default_color", Tokens.TEXT_DIM)
-		iao.text = "[center]Online mode requires Instant Action Overhaul V2 mod. [url=%s]Download here.[/url][/center]" % IAO_URL
+		iao.text = "[center]Offline mode requires Instant Action Overhaul V2 mod. [url=%s]Download here.[/url][/center]" % IAO_URL
 		iao.meta_clicked.connect(func(meta: Variant): OS.shell_open(String(meta)))
 		col.add_child(iao)
 		add_nav.call(step["players"] if pick["two_player"] else step["difficulty"])
