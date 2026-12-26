@@ -11,6 +11,55 @@ const PRESET_IOI := "ioi"
 const GAME_EXE := "starwarsbattlefrontii.exe"
 const CLI_RELATIVE := ".local/kyber_cli/kyber_cli.exe"
 
+const CLI_URL := "https://api.prod.kyber.gg/download/kyber-cli-win64.zip?branch=main"
+const CLI_DIR := "user://kyber_cli"
+const CLI_FILES: Array[String] = ["kyber_cli.exe", "maxima-bootstrap.exe", "maxima-service.exe", "rust_lib.dll"]
+
+
+static func managed_cli() -> String:
+	return ProjectSettings.globalize_path(CLI_DIR).path_join("kyber_cli.exe")
+
+
+static func install_cli(zip_path: String, dir := CLI_DIR) -> Dictionary:
+	var zip := ZIPReader.new()
+	if zip.open(zip_path) != OK:
+		return {"ok": false, "reason": "The download wasn't a zip file."}
+	var names := zip.get_files()
+	for wanted in CLI_FILES:
+		if not names.has(wanted):
+			zip.close()
+			return {"ok": false, "reason": "The download is missing %s." % wanted}
+	DirAccess.make_dir_recursive_absolute(dir)
+	var order := CLI_FILES.duplicate()
+	order.reverse()
+	for wanted: String in order:
+		var file := FileAccess.open(dir.path_join(wanted), FileAccess.WRITE)
+		if file == null:
+			zip.close()
+			return {"ok": false, "reason": "Couldn't write %s (is a server still running?)." % wanted}
+		file.store_buffer(zip.read_file(wanted))
+		file.close()
+	zip.close()
+	return {"ok": true, "reason": ""}
+
+
+static func fetch_cli(parent: Node) -> Dictionary:
+	var zip_path := "user://kyber_cli.zip"
+	var http := HTTPRequest.new()
+	http.download_file = zip_path
+	http.timeout = 180.0
+	parent.add_child(http)
+	if http.request(CLI_URL) != OK:
+		http.queue_free()
+		return {"ok": false, "reason": "Couldn't start the download."}
+	var done: Array = await http.request_completed
+	http.queue_free()
+	if int(done[0]) != HTTPRequest.RESULT_SUCCESS or int(done[1]) != 200:
+		return {"ok": false, "reason": "Download failed (%d/%d)." % [int(done[0]), int(done[1])]}
+	var res := install_cli(zip_path)
+	DirAccess.remove_absolute(zip_path)
+	return res
+
 
 static func mods_dir() -> String:
 	return OS.get_environment("APPDATA").path_join("ArmchairDevelopers/Kyber/Mods")
@@ -22,7 +71,8 @@ static func detect_cli() -> String:
 			exe_dir.path_join("kyber_cli.exe"),
 			exe_dir.path_join(CLI_RELATIVE),
 			exe_dir.path_join("..").path_join(CLI_RELATIVE).simplify_path(),
-			ProjectSettings.globalize_path("res://" + CLI_RELATIVE)]:
+			ProjectSettings.globalize_path("res://" + CLI_RELATIVE),
+			managed_cli()]:
 		if FileAccess.file_exists(path):
 			return path
 	return ""
@@ -114,6 +164,14 @@ static func preset_mods(preset: String, dir: String) -> Dictionary:
 		if not FileAccess.file_exists(dir.path_join(m)):
 			return {"mods": PackedStringArray(), "reason": "Mod file missing: %s" % m}
 	return {"mods": mods, "reason": ""}
+
+
+static func usable_preset(saved: String, dir: String) -> String:
+	var first := PRESET_IOI if saved == PRESET_IOI else PRESET_BF_PLUS
+	var other := PRESET_BF_PLUS if first == PRESET_IOI else PRESET_IOI
+	if String(preset_mods(first, dir)["reason"]) != "" and String(preset_mods(other, dir)["reason"]) == "":
+		return other
+	return first
 
 
 static func extra_choices(dir: String) -> PackedStringArray:

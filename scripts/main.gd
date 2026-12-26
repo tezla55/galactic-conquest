@@ -1,7 +1,7 @@
 extends Control
 
 
-const GC_VERSION := "1.1.0"
+const GC_VERSION := "1.1.1"
 
 var state: GalaxyState
 var selected_fleet: Fleet = null
@@ -443,6 +443,8 @@ const CORE_STAR_ENERGY := 1.0
 const CORE_STAR_ASPECT := Vector2(1.8, 0.55)
 
 var _music: GalaxyMusic
+var _cli_fetching := false
+var _cli_status: Label
 var _ui_sfx: GcUiSfx
 var _battle_active := false
 var _seen_battle_id: String = ""
@@ -3713,6 +3715,8 @@ func _build_campaign_wizard(col: VBoxContainer, allow_close: bool, on_close: Cal
 		clear.call()
 		_set_modal_width(col, 760.0)
 		var cli := _host_cli()
+		var want_cli := OS.get_name() == "Windows" and (cli.is_empty()
+			or (cli == KyberHost.managed_cli() and KyberHost.cli_outdated(cli)))
 		var can_host := not cli.is_empty()
 		col.add_child(_wizard_header("KYBER SETUP"))
 		var inset := MarginContainer.new()
@@ -3755,6 +3759,22 @@ func _build_campaign_wizard(col: VBoxContainer, allow_close: bool, on_close: Cal
 			col.add_child(launch_only)
 			_focus_if_valid.call_deferred(launch_only)
 		col.add_child(status)
+		if want_cli:
+			status.text = "Downloading KYBER's server tool (13 MB)…"
+			_cli_status = status
+			var fetch := func():
+				_cli_fetching = true
+				var got: Dictionary = await KyberHost.fetch_cli(self)
+				_cli_fetching = false
+				GcLog.note("kyber", "server tool download: %s" % ("ok" if got["ok"] else got["reason"]))
+				if is_instance_valid(_cli_status) and _cli_status.is_inside_tree() \
+						and not _cli_status.is_queued_for_deletion():
+					if bool(got["ok"]):
+						step["kyber"].call()
+					else:
+						_cli_status.text = "%s Check your connection, then go Back and try again." % got["reason"]
+			if not _cli_fetching:
+				fetch.call()
 		var nav := HBoxContainer.new()
 		nav.alignment = BoxContainer.ALIGNMENT_CENTER
 		nav.add_theme_constant_override("separation", int(Tokens.SPACE_2))
@@ -4153,7 +4173,8 @@ func _add_wizard_host(col: VBoxContainer, status: Label, cli: String, pick: Dict
 	var preset := OptionButton.new()
 	preset.add_item("Battlefront+")
 	preset.add_item("IOI")
-	preset.selected = 1 if GcPrefs.host_preset() == KyberHost.PRESET_IOI else 0
+	preset.selected = 1 if KyberHost.usable_preset(GcPrefs.host_preset(),
+		KyberHost.mods_dir()) == KyberHost.PRESET_IOI else 0
 	preset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_child(preset)
 	var password := LineEdit.new()

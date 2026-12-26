@@ -71,3 +71,45 @@ func test_packs_are_found_whatever_their_folder_is_called() -> void:
 	equal(KyberHost.extra_choices(dir), PackedStringArray(["Realism", "loose.fbmod"]))
 	equal(KyberHost.with_extras(preset["mods"], PackedStringArray(["Realism", "loose.fbmod"]), dir),
 		PackedStringArray(["battlefront-plus-1-abc/a.fbmod", "ro-xyz/r.fbmod", "loose.fbmod"]))
+
+
+func _make_zip(path: String, names: Array) -> void:
+	var zip := ZIPPacker.new()
+	zip.open(path)
+	for n: String in names:
+		zip.start_file(n)
+		zip.write_file(n.to_utf8_buffer())
+		zip.close_file()
+	zip.close()
+
+
+func test_the_server_tool_installs_only_a_complete_download() -> void:
+	var zip := "user://test_cli.zip"
+	var dir := "user://test_cli_dir"
+	_make_zip(zip, ["kyber_cli.exe"])
+	check(not KyberHost.install_cli(zip, dir)["ok"], "an incomplete zip is refused")
+	check(not FileAccess.file_exists(dir + "/kyber_cli.exe"), "and nothing is written")
+	_make_zip(zip, KyberHost.CLI_FILES + ["extra.exe"])
+	check(KyberHost.install_cli(zip, dir)["ok"], "a complete zip installs")
+	for n: String in KyberHost.CLI_FILES:
+		check(FileAccess.file_exists(dir + "/" + n), n + " written")
+		DirAccess.remove_absolute(dir + "/" + n)
+	check(not FileAccess.file_exists(dir + "/extra.exe"), "extra files are ignored")
+	DirAccess.remove_absolute(dir)
+	DirAccess.remove_absolute(zip)
+
+
+func test_the_server_type_follows_the_downloaded_mod() -> void:
+	var dir := "user://test_ioi_only"
+	DirAccess.make_dir_recursive_absolute(dir)
+	var names := ["IOI - Instant Online Improvements V702.fbmod", "IOI Collection-CompatibilityPatch-1.fbmod"]
+	for n: String in names:
+		FileAccess.open(dir + "/" + n, FileAccess.WRITE).store_string("x")
+	check(KyberHost.usable_preset(KyberHost.PRESET_BF_PLUS, dir) == KyberHost.PRESET_IOI,
+		"IOI-only players get IOI")
+	check(KyberHost.usable_preset(KyberHost.PRESET_IOI, dir) == KyberHost.PRESET_IOI, "saved IOI stays")
+	for n: String in names:
+		DirAccess.remove_absolute(dir + "/" + n)
+	check(KyberHost.usable_preset(KyberHost.PRESET_BF_PLUS, dir) == KyberHost.PRESET_BF_PLUS,
+		"with neither mod the saved type stays")
+	DirAccess.remove_absolute(dir)
