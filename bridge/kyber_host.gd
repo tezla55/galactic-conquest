@@ -26,15 +26,11 @@ static var _hosted: Dictionary = {}
 
 
 static func session_password() -> String:
-	if _session_password.is_empty():
-		_session_password = random_password()
 	return _session_password
 
 
 static func set_session_password(text: String) -> void:
-	var cleaned := clean_password(text)
-	if not cleaned.is_empty():
-		_session_password = cleaned
+	_session_password = clean_password(text)
 
 
 static func name_suffix(text: String) -> String:
@@ -53,33 +49,6 @@ static func name_suffix(text: String) -> String:
 static func clean_server_name(text: String) -> String:
 	var suffix := name_suffix(text)
 	return SERVER_PREFIX + (DEFAULT_SERVER_SUFFIX if suffix.is_empty() else suffix)
-
-
-static func mod_category(path: String) -> String:
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		return ""
-	var head := file.get_buffer(1024)
-	if head.size() < 32 or head.slice(0, 6).get_string_from_ascii() != "FROSTY":
-		return ""
-	var at := 24
-	at += 1 + head[at] + 4
-	var strings: Array[String] = []
-	while at < head.size() and strings.size() < 3:
-		var end := head.find(0, at)
-		if end < 0:
-			return ""
-		strings.append(head.slice(at, end).get_string_from_utf8())
-		at = end + 1
-	return strings[2] if strings.size() == 3 else ""
-
-
-static func required_mods(mods: PackedStringArray, dir: String) -> PackedStringArray:
-	var out := PackedStringArray()
-	for m in mods:
-		if mod_category(dir.path_join(m)).to_lower() in ["", "gameplay", "maps", "map"]:
-			out.append(m)
-	return out
 
 
 static func server_id_in_log(text: String) -> String:
@@ -135,84 +104,39 @@ static func poll_invite() -> Dictionary:
 				_hosted["failed"] = true
 			at = start + chunk.size()
 		_hosted["at"] = at
-	return {"id": _hosted["id"], "password": _hosted["password"], "name": _hosted["name"],
-		"mods": Array(_hosted["mods"])}
+	return {"id": _hosted["id"], "password": _hosted["password"], "name": _hosted["name"]}
 
 
 static func clean_invite(raw: Dictionary) -> Dictionary:
 	var id := String(raw.get("id", ""))
 	var password := String(raw.get("password", ""))
-	var listed: Variant = raw.get("mods", [])
-	if (not id.is_empty() and not _is_server_id(id)) or password.is_empty() or password != clean_password(password) \
-			or typeof(listed) != TYPE_ARRAY or (listed as Array).size() > 300:
+	if (not id.is_empty() and not _is_server_id(id)) or password != clean_password(password):
 		return {}
-	var mods := PackedStringArray()
-	for entry in listed as Array:
-		var m := String(entry)
-		if not m.ends_with(".fbmod") or m.contains("..") or m.contains(":") or m.is_absolute_path():
-			return {}
-		mods.append(m)
-	return {"id": id, "password": password, "mods": mods,
-		"name": clean_server_name(String(raw.get("name", "")))}
+	return {"id": id, "password": password, "name": clean_server_name(String(raw.get("name", "")))}
 
 
-static func _find_mod(dir: String, file_name: String, depth := 2) -> String:
-	if FileAccess.file_exists(dir.path_join(file_name)):
-		return file_name
-	if depth > 0:
-		for folder in DirAccess.get_directories_at(dir):
-			var found := _find_mod(dir.path_join(folder), file_name, depth - 1)
-			if not found.is_empty():
-				return folder.path_join(found)
-	return ""
+static func join_url(server_id: String) -> String:
+	return "kl://join_server?server_id=%s&force_join=1" % server_id
 
 
-static func join_mods(wanted: PackedStringArray, dir: String) -> Dictionary:
-	var mods := PackedStringArray()
-	var missing := PackedStringArray()
-	for m in wanted:
-		var found := m if FileAccess.file_exists(dir.path_join(m)) else _find_mod(dir, m.get_file())
-		if found.is_empty():
-			missing.append(m.get_file().get_basename())
-		else:
-			mods.append(found)
-	return {"mods": mods, "missing": missing}
+static func by_hand(invite: Dictionary) -> String:
+	var password := String(invite["password"])
+	if password.is_empty():
+		return "Find \"%s\" in KYBER's server browser." % String(invite["name"])
+	return "Find \"%s\" in KYBER's server browser, password %s." % [String(invite["name"]), password]
 
 
-static func join_args(server_id: String, raw_mods_path: String, game_path: String) -> PackedStringArray:
-	return PackedStringArray(["start_game", "--server-id", server_id,
-		"--raw-mods", raw_mods_path, "--game-path", game_path])
-
-
-static func join(cli: String, invite: Dictionary) -> Dictionary:
-	var by_hand := "Find \"%s\" in KYBER's server browser, password %s." % [invite["name"], invite["password"]]
-	if not FileAccess.file_exists(cli):
-		return {"ok": false, "reason": "KYBER's server tool is missing. " + by_hand}
-	if game_running():
-		return {"ok": false, "reason": "Battlefront II is already running. " + by_hand}
-	var dir := mods_dir()
-	install_crash_fix(dir)
-	var resolved := join_mods(invite["mods"], dir)
-	if not (resolved["missing"] as PackedStringArray).is_empty():
-		return {"ok": false, "reason": "You don't have: %s. %s KYBER downloads them when you join." % [
-			", ".join(resolved["missing"]), by_hand]}
-	var game_path := kyber_game_path()
-	if game_path.is_empty():
-		return {"ok": false, "reason": "Launch the game from the KYBER Launcher once, then rejoin. " + by_hand}
-	close_stale_cli()
-	var raw := FileAccess.open("user://gc_rawmods.json", FileAccess.WRITE)
-	if raw == null:
-		return {"ok": false, "reason": "Couldn't write the mod list. " + by_hand}
-	raw.store_string(JSON.stringify({"basePath": dir, "modPaths": Array(resolved["mods"])}))
-	raw.close()
-	if KyberPluginInstaller.kyber_running():
-		KyberPluginInstaller.close_kyber()
-		OS.delay_msec(2000)
-	var pid := spawn(cli, join_args(invite["id"], ProjectSettings.globalize_path("user://gc_rawmods.json"),
-			game_path), {"KYBER_SERVER_PASSWORD": invite["password"]}, free_log_path())
-	if pid <= 0:
-		return {"ok": false, "reason": "KYBER didn't start. " + by_hand}
-	return {"ok": true, "reason": "Starting Battlefront II and joining \"%s\". KYBER may ask you to sign in." % invite["name"]}
+static func join(invite: Dictionary) -> Dictionary:
+	install_crash_fix(mods_dir())
+	var launcher := KyberPluginInstaller.configured_launcher_path()
+	if not FileAccess.file_exists(launcher):
+		launcher = KyberPluginInstaller.detect_launcher()
+	if not FileAccess.file_exists(launcher):
+		return {"ok": false, "reason": "Couldn't find the KYBER Launcher. Open it yourself. " + by_hand(invite)}
+	if not String(invite["password"]).is_empty():
+		OS.create_process(launcher, PackedStringArray())
+		return {"ok": true, "reason": "The host set a password. " + by_hand(invite)}
+	return {"ok": true, "reason": "Asking KYBER to join...", "join": KyberJoin.create(join_url(String(invite["id"])), launcher)}
 
 
 static func managed_cli() -> String:
@@ -431,9 +355,11 @@ static func _has_ioi(mods: PackedStringArray) -> bool:
 static func server_args(raw_mods_path: String, password: String, game_path := "",
 		server_name := SERVER_PREFIX + DEFAULT_SERVER_SUFFIX) -> PackedStringArray:
 	var args := PackedStringArray(["start_server", "--no-dedicated",
-		"--server-name", server_name, "--server-password", password,
+		"--server-name", server_name,
 		"--max-players", str(MAX_PLAYERS), "--mode", FIRST_MODE, "--map", FIRST_LEVEL,
 		"--raw-mods", raw_mods_path])
+	if not password.is_empty():
+		args.append_array(PackedStringArray(["--server-password", password]))
 	if not game_path.is_empty():
 		args.append_array(PackedStringArray(["--game-path", game_path]))
 	return args
@@ -466,14 +392,6 @@ static func kyber_game_path() -> String:
 		if at >= 0:
 			found = text.substr(at + 6).get_slice("\n", 0).strip_edges().path_join(KYBER_GAME_EXE)
 	return found.replace("\\", "/") if FileAccess.file_exists(found) else ""
-
-
-static func random_password() -> String:
-	const LETTERS := "abcdefghjkmnpqrstuvwxyz23456789"
-	var out := ""
-	for i in 6:
-		out += LETTERS[randi() % LETTERS.length()]
-	return out
 
 
 static func game_running() -> bool:
@@ -549,8 +467,6 @@ static func start(cli: String, preset: String, extras: PackedStringArray, passwo
 	if not FileAccess.file_exists(cli):
 		return {"ok": false, "reason": "kyber_cli.exe not found."}
 	password = clean_password(password)
-	if password.is_empty():
-		return {"ok": false, "reason": "Set a server password (letters and numbers)."}
 	if name_suffix(server_name).is_empty():
 		return {"ok": false, "reason": "Give your server a name."}
 	if game_running():
@@ -597,7 +513,6 @@ static func start(cli: String, preset: String, extras: PackedStringArray, passwo
 	}, log_path)
 	if pid <= 0:
 		return {"ok": false, "reason": "kyber_cli didn't start."}
-	_hosted = {"password": password, "name": server_name, "mods": required_mods(mods, dir),
-		"log": kyber_log, "at": kyber_log_at, "id": "", "failed": false}
+	_hosted = {"password": password, "name": server_name, "log": kyber_log, "at": kyber_log_at, "id": "", "failed": false}
 	return {"ok": true, "pid": pid, "log": log_path,
 		"reason": "Starting Battlefront II with %d mod(s)." % mods.size()}

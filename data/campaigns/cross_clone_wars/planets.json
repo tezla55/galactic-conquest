@@ -132,7 +132,7 @@
 	  "x": 576.0,
 	  "y": 304.3,
 	  "connections": ["kashyyyk_naboo_space", "felucia", "kashyyyk", "kessel"],
-	  "map_pool": ["yavin_blast"],
+	  "map_pool": ["yavin_supremacy", "yavin_blast"],
 	  "home_defence": false
 	},
 	{

@@ -176,6 +176,7 @@
       "level_path": "S9_3/Scarif/Levels/MP/Scarif_02/Scarif_02",
       "team_one_faction": "rebellion"
     },
+    {"key": "yavin_supremacy", "planet": "yavin_iv", "trigger": "fleet", "mode": "supremacy", "display_name": "Yavin 4 — Supremacy", "frostbite_mode": "Mode1", "level_path": "Levels/MP/Yavin_01/Yavin_01", "team_one_faction": "republic"},
     {
       "key": "yavin_blast",
       "planet": "yavin_iv",

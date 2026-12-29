@@ -2,6 +2,18 @@
   "_warning": "Every frostbite_mode / level_path verified against tests/fixtures/kyber_all_modes_rotation.json. team_one_faction = 'rebellion' everywhere is the light-side-is-Team-1 inference from Clone Wars, still gated by BattleResultParser.PLUGIN_CONTRACT_VERIFIED == false. Mode5 = Extraction: it appears on exactly two maps in the rotation export (Kessel, Jabba's Palace) — the two SWBF2 Extraction maps — so the id is inferred, not name-verified. A 2026-09-09 capture confirmed a Mode5 round on Kessel emits `Mode5_Outro_Team<N>` (KyberMatchWatch reads the winner from it). GCW space-lane battles used to use sequel-era capital-ship co-op maps (COOP_NT_MC85 / COOP_NT_FOSD) — removed 2026-09-10: they load First Order / Resistance factions, and SWBF2 has no GCW-era capital-ship co-op map at all. A GCW lane battle is now a Blast on one of the two adjacent planets (see _selection).",
   "_selection": "KyberBridge.choose_map_key scores each planet entry: trigger 'fleet' (defender has a fleet) / 'garrison' (defender has none) / 'any'; optional held_by must equal request.defender. A HOME world (death_star_ii, hoth) is always Galactic Assault. A GCW space lane's map_pool is the *_blast keys of its two endpoint planets; the player picks one in the battle panel (Battle.Request.lane_map_key), default the first that resolves. Kessel garrison-only: Empire-held -> CO-OP (spice mines), Rebel-held -> Extraction; a defending fleet there -> Blast.",
   "schema_verified": true,
+  "lane_ends": {
+    "endor_kessel_space": ["endor", "kessel"],
+    "endor_tatooine_1_space": ["tatooine", "endor"],
+    "endor_tatooine_2_space": ["tatooine", "endor"],
+    "bespin_scarif_space": ["scarif", "bespin"],
+    "kessel_scarif_space": ["scarif", "kessel"],
+    "kessel_scarif_space_2": ["scarif", "kessel"],
+    "bespin_tatooine_space": ["tatooine", "bespin"],
+    "scarif_tatooine_space": ["scarif", "tatooine"],
+    "scarif_yavin_space": ["yavin_iv", "scarif"],
+    "tatooine_yavin_space": ["yavin_iv", "tatooine"]
+  },
   "maps": [
 	{
 	  "key": "dsii_ga",
@@ -116,6 +128,16 @@
 	  "display_name": "Kessel — Blast",
 	  "frostbite_mode": "Blast",
 	  "level_path": "S3/Levels/Kessel_01/Kessel_01",
+	  "team_one_faction": "rebellion"
+	},
+	{
+	  "key": "yavin_supremacy",
+	  "planet": "yavin_iv",
+	  "trigger": "fleet",
+	  "mode": "supremacy",
+	  "display_name": "Yavin 4 — Supremacy",
+	  "frostbite_mode": "Mode1",
+	  "level_path": "Levels/MP/Yavin_01/Yavin_01",
 	  "team_one_faction": "rebellion"
 	},
 	{

@@ -17,6 +17,7 @@ const MODE_BOTS := {
 	"capital_supremacy": [20, 4, 32],
 }
 const MODE_BOTS_DEFAULT := [20, 4, 32]
+const LEVELLED_ASSAULT_BONUS := 2
 const KYBER_BOTS_PER_TIER := 4
 
 const COOP_PLAYER_BOTS := 8
@@ -138,6 +139,10 @@ static func choose_map_key(request: Battle.Request, planet: Planet, catalog: Dic
 				return coop_key
 		if request.lane_map_key != "" and planet.map_pool.has(request.lane_map_key):
 			return request.lane_map_key
+		for end in catalog.get("lane_ends", {}).get(String(planet.id), []):
+			var supremacy := _supremacy_key(catalog, String(end))
+			if supremacy != "":
+				return supremacy
 		var want_role := "attack" if player_faction == request.attacker else "defend"
 		for key in planet.map_pool:
 			var e := ContentLoader.find_map(catalog, key)
@@ -167,6 +172,14 @@ static func choose_map_key(request: Battle.Request, planet: Planet, catalog: Dic
 			best_score = score
 			best_key = String(m.get("key", ""))
 	return best_key if best_key != "" else planet.map_pool[0]
+
+
+static func _supremacy_key(catalog: Dictionary, planet_id: String) -> String:
+	for m in catalog.get("maps", []):
+		if String(m.get("planet", "")) == planet_id and String(m.get("mode", "")) == "supremacy" \
+				and String(m.get("trigger", "any")) != "lane":
+			return String(m.get("key", ""))
+	return ""
 
 
 static func _lane_coop_key(request: Battle.Request, catalog: Dictionary, player_faction: StringName) -> String:
@@ -484,6 +497,9 @@ static func match_params(request: Battle.Request, planet: Planet, catalog: Dicti
 	var attacker_bots := fleet_bots(request.attacker_reinforcement, mode)
 	var defender_bot_count := defender_bots(request.defender_fleet_strength > 0,
 		request.defender_reinforcement, mode, planet.home_defence)
+	if not offline and mode != "coop" and request.defender_fleet_strength <= 0 \
+			and request.attacker_reinforcement > 0:
+		attacker_bots += LEVELLED_ASSAULT_BONUS
 	if mode == "coop" and not two_player:
 		if String(request.attacker) == String(player_faction):
 			attacker_bots = COOP_PLAYER_BOTS

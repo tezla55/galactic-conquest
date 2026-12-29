@@ -92,7 +92,7 @@
 	  "x": 860,
 	  "y": 428,
 	  "connections": ["scarif_yavin_space", "tatooine_yavin_space", "kessel"],
-	  "map_pool": ["yavin_blast", "yavin_ga"]
+	  "map_pool": ["yavin_supremacy", "yavin_blast", "yavin_ga"]
 	},
 
 	{

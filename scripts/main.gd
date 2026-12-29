@@ -1,7 +1,7 @@
 extends Control
 
 
-const GC_VERSION := "1.1.2"
+const GC_VERSION := "1.1.3"
 
 var state: GalaxyState
 var selected_fleet: Fleet = null
@@ -60,8 +60,12 @@ var _invite_sent_key := ""
 var _server_details: Dictionary = {}
 var _server_line: Label
 var _invite_wait_s := 0.0
-var _joining_server := false
 var _joined_server_id := ""
+var _online_code := ""
+var _kyber_join: KyberJoin
+var _join_status := ""
+var _join_wait_s := 0.0
+var _join_battle := ""
 var _kyber_path_edit: LineEdit
 var _kyber_status_label: Label
 var _kyber_message: String = ""
@@ -733,6 +737,7 @@ func _process(delta: float) -> void:
 	if _gc_net_relay != null:
 		_gc_net_relay.poll()
 	_invite_tick(delta)
+	_join_tick(delta)
 
 	if _kyber_link == null or (_is_offline() and not _link_wanted):
 		return
@@ -4196,6 +4201,8 @@ func _add_wizard_host(col: VBoxContainer, status: Label, cli: String, pick: Dict
 	password.custom_minimum_size.x = 180.0
 	password.max_length = KyberHost.PASSWORD_MAX
 	password.text = KyberHost.session_password()
+	password.placeholder_text = "No password"
+	password.tooltip_text = "Server password. Leave blank and your friend joins in one click. With a password, they join from KYBER's server browser."
 	grid.add_child(password)
 	form.add_child(grid)
 	var boxes := _add_mod_boxes(form)
@@ -4293,21 +4300,33 @@ func _invite_tick(delta: float) -> void:
 
 func _update_server_line() -> void:
 	var failed := KyberHost.registration_failed()
+	var alone := _gc_net != null and not _gc_net.peer_connected and not _online_code.is_empty()
+	var show := failed or alone or (_gc_net != null and not _server_details.is_empty())
 	if _server_line == null:
-		if not failed and (_gc_net == null or _server_details.is_empty()):
+		if not show:
 			return
 		_server_line = Label.new()
 		_server_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_server_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		add_child(_server_line)
-	_server_line.visible = failed or (_gc_net != null and not _server_details.is_empty())
-	if not _server_line.visible:
+	_server_line.visible = show
+	if not show:
 		return
-	_server_line.add_theme_color_override("font_color", Tokens.WARNING if failed else Tokens.TEXT_DIM)
-	_server_line.text = "KYBER hasn't listed your server. Restart it; if this repeats, try another name (profanity is refused)." if failed \
-		else "KYBER server: %s   Password: %s" % [_server_details.get("name", ""), _server_details.get("password", "")]
+	var lines := PackedStringArray()
+	if alone:
+		lines.append("The other player left.   Join code: %s" % _online_code)
+	if failed:
+		lines.append("KYBER hasn't listed your server. Restart it; if this repeats, try another name (profanity is refused).")
+	elif not _server_details.is_empty():
+		var secret := String(_server_details.get("password", ""))
+		lines.append("KYBER server: %s   %s" % [_server_details.get("name", ""),
+			"No password" if secret.is_empty() else "Password: %s" % secret])
+	if not failed and not _join_status.is_empty():
+		lines.append(_join_status)
+	_server_line.add_theme_color_override("font_color", Tokens.WARNING if failed or alone else Tokens.TEXT_DIM)
+	_server_line.text = "\n".join(lines)
 	_server_line.position = Vector2(0.0, TOP_BAR_HEIGHT + Tokens.SPACE_2)
-	_server_line.size.x = get_viewport_rect().size.x
+	_server_line.size = Vector2(get_viewport_rect().size.x, 0.0)
 
 
 func _on_gc_net_server_invite(raw: Dictionary) -> void:
@@ -4315,23 +4334,50 @@ func _on_gc_net_server_invite(raw: Dictionary) -> void:
 	if invite.is_empty():
 		return
 	_server_details = invite
-	if String(invite["id"]).is_empty() or _joining_server or String(invite["id"]) == _joined_server_id \
+	if String(invite["id"]).is_empty() or String(invite["id"]) == _joined_server_id \
 			or OS.get_name() != "Windows":
 		return
-	_joining_server = true
 	_joined_server_id = String(invite["id"])
-	var cli := _host_cli()
-	if cli.is_empty():
-		_notice = "Downloading KYBER's server tool..."
-		_refresh()
-		var got: Dictionary = await KyberHost.fetch_cli(self)
-		GcLog.note("kyber", "fetch kyber_cli to join: %s" % got.get("reason", ""))
-		cli = _host_cli()
-	var res := KyberHost.join(cli, invite)
-	GcLog.note("kyber", "join the host's server: %s" % ("started" if res["ok"] else "not started"))
-	_notice = String(res["reason"])
-	_joining_server = false
+	_start_join()
+
+
+func _start_join() -> void:
+	var res := KyberHost.join(_server_details)
+	_kyber_join = res.get("join")
+	_join_wait_s = 0.0
+	_join_status = String(res["reason"])
+	GcLog.note("kyber", "join the host's server: %s" % _join_status.get_slice(" Find ", 0))
+	_notice = _join_status
 	_refresh()
+
+
+func _join_tick(delta: float) -> void:
+	if _kyber_join == null:
+		return
+	_join_wait_s -= delta
+	if _join_wait_s > 0.0:
+		return
+	_join_wait_s = 3.0
+	var action := _kyber_join.tick(Time.get_ticks_msec() / 1000.0)
+	match action:
+		"open":
+			_join_status = "Opening KYBER. Sign in if it asks; GC joins once it has loaded."
+		"send":
+			_join_status = "Asking KYBER to join (try %d of %d)." % [_kyber_join.sends, KyberJoin.MAX_SENDS]
+		"resend":
+			_join_status = "KYBER didn't start the game. Asking again (try %d of %d)." % [_kyber_join.sends, KyberJoin.MAX_SENDS]
+		"heard":
+			_join_status = "KYBER got the request. Finish any sign-in, update or download it asks for."
+		"stuck":
+			_join_status = "Couldn't close KYBER. End kyber_launcher.exe in Task Manager; GC will try again."
+		"failed":
+			_join_status = "Windows refused to open KYBER. Open it yourself. " + KyberHost.by_hand(_server_details)
+		"done":
+			_join_status = "KYBER is starting Battlefront II."
+		"give_up":
+			_join_status = "KYBER didn't start the game. " + KyberHost.by_hand(_server_details)
+	if action != "wait":
+		GcLog.note("kyber", "join: %s, send %d" % [action, _kyber_join.sends])
 
 
 func _restart_server() -> void:
@@ -5050,7 +5096,7 @@ func _start_online_host(campaign_id: StringName, faction: StringName) -> void:
 		_refresh()
 		return
 
-	var shell := _modal_overlay("Hosting Online Game", Vector2(560, 540), false, false, true)
+	var shell := _modal_overlay("Hosting Online Game", Vector2(560, 600), false, false, true)
 	var overlay: Control = shell["overlay"]
 	var body: VBoxContainer = shell["body"]
 	(body.get_child(0) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -5185,6 +5231,20 @@ func _start_online_host(campaign_id: StringName, faction: StringName) -> void:
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(note)
 	ui["note"] = note
+	var win_row := HBoxContainer.new()
+	win_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	win_row.add_theme_constant_override("separation", int(Tokens.SPACE_2))
+	body.add_child(win_row)
+	var win_label := Label.new()
+	win_label.text = "Win condition"
+	win_label.add_theme_color_override("font_color", Tokens.TEXT_DIM)
+	win_row.add_child(win_label)
+	var win_pick := OptionButton.new()
+	win_pick.add_item("Capture home planet")
+	win_pick.add_item("Capture every planet")
+	win_pick.item_selected.connect(func(_i: int): _sfx_move())
+	win_row.add_child(win_pick)
+	ui["win_pick"] = win_pick
 	body.add_child(HSeparator.new())
 	var id_edits := _kyber_ids_row(body)
 	refresh.call()
@@ -5226,6 +5286,9 @@ func _start_online_host(campaign_id: StringName, faction: StringName) -> void:
 		if ui["done"]:
 			return
 		ui["done"] = true
+		_online_code = String(codes["relay"])
+		if net != _gc_net_relay:
+			_online_code = String(codes["internet"]) if String(codes["internet"]) != "" else String(codes["lan"])
 		if net != _gc_net:
 			_gc_net.close()
 			_gc_net = net
@@ -5249,6 +5312,10 @@ func _start_online_host(campaign_id: StringName, faction: StringName) -> void:
 		state.space_battles = space_choice != null and is_instance_valid(space_choice) and (space_choice as CheckBox).button_pressed
 		if space_choice != null and is_instance_valid(space_choice):
 			(space_choice as CheckBox).disabled = true
+		var win_choice: Variant = ui.get("win_pick")
+		if win_choice != null and is_instance_valid(win_choice):
+			state.capture_all = (win_choice as OptionButton).selected == 1
+			(win_choice as OptionButton).disabled = true
 		_gc_net.host_send_hello(faction, campaign_id, state.to_dict())
 		_reset_invite()
 		_rebuild_map_for_campaign()
@@ -5376,8 +5443,15 @@ func _start_online_join(ip: String, port: int) -> void:
 		_gc_net_udp_fallback = null
 		overlay.queue_free()
 		_close_setup_overlays()
+		if via_relay:
+			var raw := ip.trim_prefix(RELAY_PREFIX).replace("-", "")
+			_online_code = raw.substr(0, 4) + "-" + raw.substr(4)
+		else:
+			_online_code = JoinCode.encode(ip, port)
 		_gc_net.state_received.connect(_on_gc_net_state_received)
 		_joined_server_id = ""
+		_kyber_join = null
+		_join_status = ""
 		_server_details = {}
 		_gc_net.server_invite.connect(_on_gc_net_server_invite)
 		_gc_net.error_received.connect(_on_gc_net_error_received)
@@ -5451,6 +5525,12 @@ func _update_join_status_if_both_failed(status: Label, join_status: Dictionary) 
 
 func _on_gc_net_state_received(state_dict: Dictionary) -> void:
 	state = GalaxyState.from_dict(state_dict)
+	var battle := String(state.pending_battle.get("id", "")) if state.has_pending_battle() else ""
+	if battle != _join_battle:
+		_join_battle = battle
+		if battle != "" and not String(_server_details.get("id", "")).is_empty() \
+				and OS.get_name() == "Windows" and not KyberHost.game_running():
+			_start_join()
 	_clear_selection()
 	_refresh()
 
@@ -5472,7 +5552,7 @@ func _on_gc_net_disconnected() -> void:
 func _show_disconnect_modal(message: String, offer_reconnect: bool) -> void:
 	if is_instance_valid(_disconnect_modal):
 		_disconnect_modal.queue_free()
-	var shell := _modal_overlay("Connection Lost", Vector2(420, 220))
+	var shell := _modal_overlay("Connection Lost", Vector2(420, 300))
 	_disconnect_modal = shell["overlay"]
 	_disconnect_modal.set_meta("controller_cancel", _dismiss_disconnect_modal)
 	var body: VBoxContainer = shell["body"]
@@ -5481,6 +5561,12 @@ func _show_disconnect_modal(message: String, offer_reconnect: bool) -> void:
 	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_child(msg)
+	if not _online_code.is_empty():
+		var again := Label.new()
+		again.text = "Join code to get back in:"
+		again.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		body.add_child(again)
+		_join_code_row(body, 22).text = _online_code
 	if offer_reconnect:
 		var reconnect_btn := Button.new()
 		reconnect_btn.text = "Try to reconnect"
