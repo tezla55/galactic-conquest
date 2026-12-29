@@ -1,4 +1,4 @@
-# Star Wars Battlefront II (2017) Galactic Conquest 1.1.
+# Star Wars Battlefront II (2017) Galactic Conquest 1.1
 
 ![alt text](https://github.com/tezla55/galactic-conquest/blob/main/images/SWBF2_GC_Logo.png "Galactic Conquest Logo")
 
