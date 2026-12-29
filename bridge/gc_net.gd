@@ -6,6 +6,7 @@ signal peer_joined
 signal joined(host_faction: StringName, my_faction: StringName, campaign_id: StringName, initial_state: Dictionary)
 signal state_received(state_dict: Dictionary)
 signal intent_received(action: Dictionary)
+signal server_invite(invite: Dictionary)
 signal error_received(reason: String)
 signal disconnected
 signal punch_progress(seconds_left: float)
@@ -338,6 +339,10 @@ func send_state(state_dict: Dictionary) -> bool:
 	return _send({"type": "state", "state": state_dict})
 
 
+func host_send_invite(invite: Dictionary) -> bool:
+	return _send({"type": "kyber_server", "invite": invite})
+
+
 func send_intent(action: Dictionary) -> bool:
 	return _send({"type": "intent", "action": action})
 
@@ -406,6 +411,10 @@ func _handle_message(msg: Dictionary) -> void:
 				(msg.get("state", {}) as Dictionary))
 		"state":
 			state_received.emit(msg.get("state", {}))
+		"kyber_server":
+			var invite: Variant = msg.get("invite", {})
+			if role == Role.CLIENT and typeof(invite) == TYPE_DICTIONARY:
+				server_invite.emit(invite)
 		"intent":
 			intent_received.emit(msg.get("action", {}))
 		"error":

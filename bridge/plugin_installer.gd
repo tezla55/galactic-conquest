@@ -13,29 +13,12 @@ const LAUNCHER_EXE := "kyber_launcher.exe"
 const PLUGIN_SUBDIR := "GalacticConquest"
 const KBPLUGIN_NAME := "gc_result.kbplugin"
 
-const PLAYTEST_GUNGAME_SRC := "res://bridge/kyber_plugin/playtest_gungame"
-const PLAYTEST_GUNGAME_FILES: Array[String] = [
-	"plugin.json", "common/sdk.lua", "server/__init__.lua", "server/admins.lua",
-	"server/bfplus_gun_list.lua", "server/input_blocks.lua", "server/vanilla_gun_list.lua",
-]
-const PLAYTEST_SUBDIR := "GalacticConquestPlaytest"
-const GUNGAME_KBPLUGIN_NAME := "gungame.kbplugin"
-
-
 static func plugin_dir() -> String:
 	return OS.get_user_data_dir().replace("\\", "/").path_join(PLUGIN_SUBDIR)
 
 
 static func kbplugin_path() -> String:
 	return plugin_dir().path_join(KBPLUGIN_NAME)
-
-
-static func gungame_plugin_dir() -> String:
-	return OS.get_user_data_dir().replace("\\", "/").path_join(PLAYTEST_SUBDIR)
-
-
-static func gungame_kbplugin_path() -> String:
-	return gungame_plugin_dir().path_join(GUNGAME_KBPLUGIN_NAME)
 
 
 static func legacy_plugin_dir_for(launcher_path: String) -> String:
@@ -236,18 +219,6 @@ static func launch(launcher_path: String) -> Dictionary:
 	return result
 
 
-static func launch_gungame_playtest(launcher_path: String) -> Dictionary:
-	var built := build_kbplugin(gungame_kbplugin_path(), PLAYTEST_GUNGAME_SRC, PLAYTEST_GUNGAME_FILES)
-	if not built.get("ok", false):
-		return {"ok": false, "reason": built.get("reason", "Could not package GunGame.")}
-	var result := _launch_process(launcher_path, gungame_plugin_dir())
-	if result.get("ok", false):
-		forget_session()
-		GcLog.note("setup", "launched KYBER with the GunGame playtest plugin (%s) — gc_result is NOT active" % gungame_plugin_dir())
-		GcLog.note("setup", "click Host in KYBER, then pick any multiplayer map/mode yourself — GunGame doesn't load one for you")
-	return result
-
-
 static func _launch_process(launcher_path: String, plugins_dir: String) -> Dictionary:
 	if OS.get_name() != "Windows":
 		return {"ok": false, "reason": "Launching KYBER from GC is Windows only."}
@@ -314,18 +285,6 @@ static func uninstall(launcher_path := "") -> Dictionary:
 			da.list_dir_end()
 			if is_empty:
 				DirAccess.remove_absolute(pdir)
-
-	var gg_kb := gungame_kbplugin_path()
-	if FileAccess.file_exists(gg_kb):
-		DirAccess.remove_absolute(gg_kb)
-		removed.append(gg_kb)
-		var gda := DirAccess.open(gungame_plugin_dir())
-		if gda != null:
-			gda.list_dir_begin()
-			var gg_empty := gda.get_next() == ""
-			gda.list_dir_end()
-			if gg_empty:
-				DirAccess.remove_absolute(gungame_plugin_dir())
 
 	var cf := ConfigFile.new()
 	cf.load(CONFIG_PATH)

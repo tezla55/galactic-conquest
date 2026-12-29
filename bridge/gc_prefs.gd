@@ -78,11 +78,11 @@ static func host_extra_mods() -> PackedStringArray:
 static func set_host_extra_mods(v: PackedStringArray) -> void:
 	_write("host_extra_mods", v)
 
-static func host_password() -> String:
-	return String(_read("host_password", ""))
+static func host_name() -> String:
+	return String(_read("host_name", ""))
 
-static func set_host_password(v: String) -> void:
-	_write("host_password", v.strip_edges())
+static func set_host_name(v: String) -> void:
+	_write("host_name", v.strip_edges())
 
 
 static func kyber_message_debug() -> bool:
@@ -90,6 +90,22 @@ static func kyber_message_debug() -> bool:
 
 static func set_kyber_message_debug(v: bool) -> void:
 	_write("kyber_message_debug", v)
+
+
+static func my_kyber_name() -> String:
+	return String(_read("my_kyber_name", ""))
+
+
+static func set_my_kyber_name(value: String) -> void:
+	_write("my_kyber_name", value)
+
+
+static func friend_kyber_name() -> String:
+	return String(_read("friend_kyber_name", ""))
+
+
+static func set_friend_kyber_name(value: String) -> void:
+	_write("friend_kyber_name", value)
 
 
 static func my_kyber_player_id() -> int:

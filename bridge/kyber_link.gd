@@ -8,7 +8,7 @@ const DEFAULT_HOST := "127.0.0.1"
 const DEFAULT_PORT := 45702
 const RECONNECT_INTERVAL_MS := 3000
 
-const EXPECTED_PLUGIN_BUILD := "2026-12-24m"
+const EXPECTED_PLUGIN_BUILD := "2026-12-28n"
 
 var status: int = Status.OFFLINE
 var last_level: Dictionary = {}
@@ -150,6 +150,14 @@ static func compose_stop_eor(on: bool) -> String:
 
 func set_stop_eor(on: bool) -> bool:
 	return send_line(compose_stop_eor(on))
+
+
+static func compose_teamname(player_name: String, team: int) -> String:
+	return "teamname %d %s" % [team, player_name.replace("\n", " ").strip_edges()]
+
+
+func send_teamname(player_name: String, team: int) -> bool:
+	return send_line(compose_teamname(player_name, team))
 
 
 static func compose_teamid(player_id: int, team: int) -> String:

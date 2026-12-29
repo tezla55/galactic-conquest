@@ -1,4 +1,4 @@
-local PLUGIN_BUILD = "2026-12-24m"
+local PLUGIN_BUILD = "2026-12-28n"
 local GC_RESULT_PORT = 45702
 local RESULT_VERSION = 1
 local MIN_BOTS = 20
@@ -121,6 +121,7 @@ local bp_grant_t1 = DEFAULT_BP_GRANT
 local bp_grant_t2 = DEFAULT_BP_GRANT
 local human_team = 0
 local human_teams = {}
+local human_names = {}
 local coop_defender = 0
 local aim_t1 = DEFAULT_AIM_T1
 local hero_prob = nil
@@ -392,12 +393,15 @@ local SETTINGS_HUNT = { "AutoPlayers", "Whiteshark" }
 local function wanted_team_for(p)
 	local by_id = human_teams[p.playerId]
 	if by_id == 1 or by_id == 2 then return by_id end
+	local by_name = human_names[string.lower(tostring(p.name))]
+	if by_name == 1 or by_name == 2 then return by_name end
 	if human_team == 1 or human_team == 2 then return human_team end
 	return 0
 end
 local function any_team_pin_active()
 	if human_team == 1 or human_team == 2 then return true end
 	for _ in pairs(human_teams) do return true end
+	for _ in pairs(human_names) do return true end
 	return false
 end
 local human_team_warns = 0
@@ -418,8 +422,8 @@ local function enforce_human_team(step)
 				local ok = pcall(function() p:SetTeam(want) end)
 				if human_team_warns < 6 then
 					human_team_warns = human_team_warns + 1
-					print(string.format("gc_result: HUMAN re-team %d -> %d (id %s) %s (if this keeps repeating, %s is the wrong team_one_faction for this level/mode)",
-						from, want, tostring(p.playerId), ok and "" or "(SetTeam FAILED)",
+					print(string.format("gc_result: HUMAN re-team %d -> %d (%s) %s (if this keeps repeating, %s is the wrong team_one_faction for this level/mode)",
+						from, want, tostring(p.name), ok and "" or "(SetTeam FAILED)",
 						(want == 1) and team_label_1 or team_label_2))
 				end
 			end
@@ -1109,6 +1113,7 @@ local function handle_command(line)
 		ground_restart_pending = false
 		ground_restart_accum = 0.0
 		human_teams = {}
+		human_names = {}
 		local live = match_is_live()
 		local already_there = live and ((real_level == lvl and real_mode == mode) or duplicate_load)
 		pending_load = already_there and nil or { level = lvl, mode = mode, accum = 0, synthetic = false }
@@ -1175,6 +1180,16 @@ local function handle_command(line)
 		else
 			human_teams[id] = nil
 			print(string.format("gc_result: team pin cleared — id %d", id))
+		end
+	elseif verb == "teamname" then
+		local team = math.floor(tonumber(a[1]) or 0)
+		local name = rest:match("^%s*%S+%s+(.-)%s*$") or ""
+		if name == "" or (team ~= 1 and team ~= 2) then
+			print("gc_result: teamname needs a team and a player name — ignored: " .. rest)
+		else
+			human_names[string.lower(name)] = team
+			human_team_accum = HUMAN_TEAM_INTERVAL
+			print(string.format("gc_result: team pin — %s -> team %d", name, team))
 		end
 	elseif verb == "herogate" then
 		if a[1] == "off" then

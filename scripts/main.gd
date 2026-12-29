@@ -1,7 +1,7 @@
 extends Control
 
 
-const GC_VERSION := "1.1.1"
+const GC_VERSION := "1.1.2"
 
 var state: GalaxyState
 var selected_fleet: Fleet = null
@@ -54,6 +54,14 @@ const AI_UPGRADE_STEP_S := 1.3
 var _display_toggle_button: Button
 
 var _kyber_modal: Control
+const INVITE_POLL_S := 3.0
+var _invite_wanted := false
+var _invite_sent_key := ""
+var _server_details: Dictionary = {}
+var _server_line: Label
+var _invite_wait_s := 0.0
+var _joining_server := false
+var _joined_server_id := ""
 var _kyber_path_edit: LineEdit
 var _kyber_status_label: Label
 var _kyber_message: String = ""
@@ -113,7 +121,6 @@ var _last_join_port: int = 0
 var _disconnect_modal: Control = null
 var _net_detected_ip: String = ""
 var _net_ip_request: HTTPRequest = null
-var _kyber_auth_scan_offset: int = 0
 
 var _galaxy_root: Node3D
 var _decoration_stars: Node3D
@@ -725,6 +732,7 @@ func _process(delta: float) -> void:
 		_gc_net_udp_fallback.poll()
 	if _gc_net_relay != null:
 		_gc_net_relay.poll()
+	_invite_tick(delta)
 
 	if _kyber_link == null or (_is_offline() and not _link_wanted):
 		return
@@ -4163,13 +4171,20 @@ func _add_wizard_host(col: VBoxContainer, status: Label, cli: String, pick: Dict
 	form.custom_minimum_size.x = 380.0
 	form.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", int(Tokens.SPACE_3))
-	for text in ["Server type:", "Password:"]:
+	for text in ["Galactic Conquest:", "Server type:", "Password:"]:
 		var label := Label.new()
 		label.text = text
 		label.add_theme_color_override("font_color", Tokens.TEXT_DIM)
 		grid.add_child(label)
+	var server_name := LineEdit.new()
+	server_name.custom_minimum_size.x = 220.0
+	server_name.max_length = KyberHost.SERVER_NAME_MAX - KyberHost.SERVER_PREFIX.length()
+	server_name.placeholder_text = "Required"
+	server_name.tooltip_text = "Your server's name. It always starts with Galactic Conquest:"
+	server_name.text = GcPrefs.host_name()
+	grid.add_child(server_name)
 	var preset := OptionButton.new()
 	preset.add_item("Battlefront+")
 	preset.add_item("IOI")
@@ -4179,8 +4194,8 @@ func _add_wizard_host(col: VBoxContainer, status: Label, cli: String, pick: Dict
 	grid.add_child(preset)
 	var password := LineEdit.new()
 	password.custom_minimum_size.x = 180.0
-	password.text = GcPrefs.host_password() if not GcPrefs.host_password().is_empty() \
-		else KyberHost.random_password()
+	password.max_length = KyberHost.PASSWORD_MAX
+	password.text = KyberHost.session_password()
 	grid.add_child(password)
 	form.add_child(grid)
 	var boxes := _add_mod_boxes(form)
@@ -4193,10 +4208,11 @@ func _add_wizard_host(col: VBoxContainer, status: Label, cli: String, pick: Dict
 		_sfx_confirm()
 		var which := KyberHost.PRESET_IOI if preset.selected == 1 else KyberHost.PRESET_BF_PLUS
 		GcPrefs.set_host_preset(which)
-		GcPrefs.set_host_password(password.text)
+		GcPrefs.set_host_name(server_name.text)
+		KyberHost.set_session_password(password.text)
 		var extras := _chosen_mods(boxes)
 		GcPrefs.set_host_extra_mods(extras)
-		var res := KyberHost.start(cli, which, extras, password.text)
+		var res := KyberHost.start(cli, which, extras, password.text, server_name.text)
 		GcLog.note("kyber", "host from GC: %s" % res.get("reason", ""))
 		status.text = String(res.get("reason", "Couldn't start the server."))
 		if not bool(res.get("ok", false)):
@@ -4249,6 +4265,73 @@ func _show_kyber_more(status: Label, more_b: Button, can_host: bool, after: Call
 func _host_cli() -> String:
 	var cli := GcPrefs.kyber_cli_path()
 	return cli if FileAccess.file_exists(cli) else KyberHost.detect_cli()
+
+
+func _reset_invite() -> void:
+	_invite_wanted = true
+	_invite_sent_key = ""
+	_invite_wait_s = INVITE_POLL_S
+
+
+func _invite_tick(delta: float) -> void:
+	_update_server_line()
+	_invite_wait_s -= delta
+	if _invite_wait_s > 0.0:
+		return
+	_invite_wait_s = INVITE_POLL_S
+	var invite := KyberHost.poll_invite()
+	if invite.is_empty() or (_gc_net != null and _gc_net.role == GcNet.Role.CLIENT):
+		return
+	_server_details = invite
+	if not _invite_wanted or _gc_net == null:
+		return
+	var key := "%s|%s|%s" % [invite["id"], invite["password"], invite["name"]]
+	if key != _invite_sent_key and _gc_net.host_send_invite(invite):
+		_invite_sent_key = key
+		GcLog.note("net", "sent the joiner the KYBER server's details")
+
+
+func _update_server_line() -> void:
+	var failed := KyberHost.registration_failed()
+	if _server_line == null:
+		if not failed and (_gc_net == null or _server_details.is_empty()):
+			return
+		_server_line = Label.new()
+		_server_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_server_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		add_child(_server_line)
+	_server_line.visible = failed or (_gc_net != null and not _server_details.is_empty())
+	if not _server_line.visible:
+		return
+	_server_line.add_theme_color_override("font_color", Tokens.WARNING if failed else Tokens.TEXT_DIM)
+	_server_line.text = "KYBER hasn't listed your server. Restart it; if this repeats, try another name (profanity is refused)." if failed \
+		else "KYBER server: %s   Password: %s" % [_server_details.get("name", ""), _server_details.get("password", "")]
+	_server_line.position = Vector2(0.0, TOP_BAR_HEIGHT + Tokens.SPACE_2)
+	_server_line.size.x = get_viewport_rect().size.x
+
+
+func _on_gc_net_server_invite(raw: Dictionary) -> void:
+	var invite := KyberHost.clean_invite(raw)
+	if invite.is_empty():
+		return
+	_server_details = invite
+	if String(invite["id"]).is_empty() or _joining_server or String(invite["id"]) == _joined_server_id \
+			or OS.get_name() != "Windows":
+		return
+	_joining_server = true
+	_joined_server_id = String(invite["id"])
+	var cli := _host_cli()
+	if cli.is_empty():
+		_notice = "Downloading KYBER's server tool..."
+		_refresh()
+		var got: Dictionary = await KyberHost.fetch_cli(self)
+		GcLog.note("kyber", "fetch kyber_cli to join: %s" % got.get("reason", ""))
+		cli = _host_cli()
+	var res := KyberHost.join(cli, invite)
+	GcLog.note("kyber", "join the host's server: %s" % ("started" if res["ok"] else "not started"))
+	_notice = String(res["reason"])
+	_joining_server = false
+	_refresh()
 
 
 func _restart_server() -> void:
@@ -4925,21 +5008,19 @@ func _kyber_ids_row(body: Control) -> Dictionary:
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_child(row)
 	var my_edit := LineEdit.new()
-	my_edit.placeholder_text = "Your KYBER Player ID"
+	my_edit.placeholder_text = "Your KYBER name"
 	my_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	my_edit.custom_minimum_size.x = 180.0
-	var my_saved := GcPrefs.my_kyber_player_id()
-	my_edit.text = str(my_saved) if my_saved != 0 else ""
+	my_edit.text = GcPrefs.my_kyber_name()
 	row.add_child(my_edit)
 	var friend_edit := LineEdit.new()
-	friend_edit.placeholder_text = "Your Friend's KYBER Player ID"
+	friend_edit.placeholder_text = "Your friend's KYBER name"
 	friend_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	friend_edit.custom_minimum_size.x = 180.0
-	var friend_saved := GcPrefs.friend_kyber_player_id()
-	friend_edit.text = str(friend_saved) if friend_saved != 0 else ""
+	friend_edit.text = GcPrefs.friend_kyber_name()
 	row.add_child(friend_edit)
 	var tip := Label.new()
-	tip.text = "8 digit number found in KYBER's log window (ex. 12345678)"
+	tip.text = "The EA account names you each play under, as KYBER shows them"
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tip.add_theme_color_override("font_color", Tokens.TEXT_DIM)
@@ -4948,13 +5029,8 @@ func _kyber_ids_row(body: Control) -> Dictionary:
 
 
 func _save_kyber_ids(edits: Dictionary) -> void:
-	for pair in [["mine", true], ["friend", false]]:
-		var text := (edits[pair[0]] as LineEdit).text.strip_edges()
-		var id := int(text) if text.is_valid_int() else 0
-		if pair[1]:
-			GcPrefs.set_my_kyber_player_id(id)
-		else:
-			GcPrefs.set_friend_kyber_player_id(id)
+	GcPrefs.set_my_kyber_name((edits["mine"] as LineEdit).text.strip_edges())
+	GcPrefs.set_friend_kyber_name((edits["friend"] as LineEdit).text.strip_edges())
 
 
 func _start_online_host(campaign_id: StringName, faction: StringName) -> void:
@@ -5168,13 +5244,13 @@ func _start_online_host(campaign_id: StringName, faction: StringName) -> void:
 		_close_setup_overlays()
 		_gc_net.intent_received.connect(_apply_remote_intent)
 		_gc_net.disconnected.connect(_on_gc_net_disconnected)
-		_kyber_auth_scan_offset = KyberEaId.current_log_length()
 		state = ContentLoader.new_campaign(campaign_id, faction, randi(), Difficulty.DEFAULT, false, true)
 		var space_choice: Variant = ui.get("space_box")
 		state.space_battles = space_choice != null and is_instance_valid(space_choice) and (space_choice as CheckBox).button_pressed
 		if space_choice != null and is_instance_valid(space_choice):
 			(space_choice as CheckBox).disabled = true
 		_gc_net.host_send_hello(faction, campaign_id, state.to_dict())
+		_reset_invite()
 		_rebuild_map_for_campaign()
 		_clear_selection()
 		_reset_kyber_battle_state()
@@ -5190,6 +5266,7 @@ func _start_online_host(campaign_id: StringName, faction: StringName) -> void:
 			_dismiss_disconnect_modal()
 			_notice = "%s reconnected." % Faction.display_name(Faction.opponent(_current_seat_faction()))
 			_gc_net.host_send_hello(_gc_net.my_faction, state.campaign_id, state.to_dict())
+			_reset_invite()
 			_refresh())
 	_gc_net.peer_joined.connect(func(): finalize.call(_gc_net), CONNECT_ONE_SHOT)
 	if _gc_net_relay != null:
@@ -5300,10 +5377,15 @@ func _start_online_join(ip: String, port: int) -> void:
 		overlay.queue_free()
 		_close_setup_overlays()
 		_gc_net.state_received.connect(_on_gc_net_state_received)
+		_joined_server_id = ""
+		_server_details = {}
+		_gc_net.server_invite.connect(_on_gc_net_server_invite)
 		_gc_net.error_received.connect(_on_gc_net_error_received)
 		_gc_net.disconnected.connect(_on_gc_net_disconnected)
 		if _kyber_link != null:
 			_kyber_link.close_link()
+		if OS.get_name() == "Windows":
+			KyberHost.install_crash_fix(KyberHost.mods_dir())
 		state = GalaxyState.from_dict(initial_state)
 		_rebuild_map_for_campaign()
 		_clear_selection()
@@ -5683,6 +5765,15 @@ func _on_kyber_play_pressed() -> void:
 	_send_battle()
 
 
+func _send_team_names(team_one_faction: String) -> void:
+	var host_team := 1 if team_one_faction == String(_gc_net.my_faction) else 2
+	for pair in [[GcPrefs.my_kyber_name(), host_team], [GcPrefs.friend_kyber_name(), 3 - host_team]]:
+		if String(pair[0]).is_empty():
+			GcLog.note("kyber", "team not assigned — enter both KYBER names on the Hosting screen")
+		else:
+			_kyber_link.send_teamname(pair[0], pair[1])
+
+
 func _send_battle() -> void:
 	if not state.has_pending_battle() or _kyber_link == null:
 		return
@@ -5715,40 +5806,6 @@ func _send_battle() -> void:
 	var human_team := 0 if state.two_player else Faction.team_side(_current_seat_faction())
 	var defender_team := Faction.team_side(request.defender)
 
-	if state.two_player and _gc_net != null and _gc_net.role == GcNet.Role.HOST:
-		var my_id := GcPrefs.my_kyber_player_id()
-		var friend_id := GcPrefs.friend_kyber_player_id()
-		if my_id == 0:
-			GcLog.note("kyber", "auto team-assign skipped — set \"My KYBER Player ID\" before hosting to enable it")
-		elif friend_id != 0:
-			var host_faction: StringName = _gc_net.my_faction
-			var client_faction: StringName = Faction.opponent(host_faction)
-			var host_team := 1 if one == String(host_faction) else 2
-			var client_team := 1 if one == String(client_faction) else 2
-			_kyber_link.send_teamid(my_id, host_team)
-			_kyber_link.send_teamid(friend_id, client_team)
-			GcLog.note("kyber", "auto team-assign (configured ids): host %d -> team %d, friend %d -> team %d" % [my_id, host_team, friend_id, client_team])
-		else:
-			var idents := KyberEaId.find_identities_since(KyberLogReader.log_path(), _kyber_auth_scan_offset)
-			var found_self := false
-			var others: Array[int] = []
-			for ident in idents:
-				var pid := int(ident["player_id"])
-				if pid == my_id:
-					found_self = true
-				else:
-					others.append(pid)
-			if found_self and others.size() == 1:
-				var host_faction: StringName = _gc_net.my_faction
-				var client_faction: StringName = Faction.opponent(host_faction)
-				var host_team := 1 if one == String(host_faction) else 2
-				var client_team := 1 if one == String(client_faction) else 2
-				_kyber_link.send_teamid(my_id, host_team)
-				_kyber_link.send_teamid(others[0], client_team)
-				GcLog.note("kyber", "auto team-assign (discovered): host %d -> team %d, friend %d -> team %d" % [my_id, host_team, others[0], client_team])
-			else:
-				GcLog.note("kyber", "auto team-assign skipped — found %d id(s) since hosting began (self %s), expected self + exactly 1 other; enter \"Friend's KYBER Player ID\" on the Hosting screen to skip this scan entirely" % [idents.size(), "seen" if found_self else "NOT seen"])
-
 	_kyber_link.clear_level()
 	_kyber_match_live = false
 	var level_path := String(params["level_path"])
@@ -5758,6 +5815,8 @@ func _send_battle() -> void:
 	if _kyber_link.load_level(level_path, String(params["frostbite_mode"]),
 			bots_t1, bots_t2, aim_t1, aim_t2, 0, 0,
 			int(params["match_max_s"]), int(params["match_margin"])):
+		if state.two_player and _gc_net != null and _gc_net.role == GcNet.Role.HOST:
+			_send_team_names(one)
 		_kyber_watch.arm(level_path, planet.capturable)
 		var atk_label := "%s attacker %s" % [String(request.attacker), _force_label(request, true)]
 		var def_label := "%s defender %s" % [String(request.defender), _force_label(request, false)]
