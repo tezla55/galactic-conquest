@@ -1,7 +1,7 @@
 extends Control
 
 
-const GC_VERSION := "1.1.3"
+const GC_VERSION := "1.1.4"
 
 var state: GalaxyState
 var selected_fleet: Fleet = null
@@ -461,6 +461,10 @@ var _battle_active := false
 var _seen_battle_id: String = ""
 var _battle_intro_end_ms: int = 0
 var _window_focused := true
+var _low_graphics := false
+var _slow_s := 0.0
+var _env: Environment
+var _core_light: OmniLight3D
 var _kyber_running_cache := false
 var _kyber_running_checked_ms := -100000
 
@@ -529,6 +533,11 @@ func _ready() -> void:
 	_insignia_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_insignia_layer)
 	_build_galaxy_3d()
+	if DisplayServer.get_name() != "headless":
+		var adapter := RenderingServer.get_video_adapter_name()
+		GcLog.note("gc", "graphics: %s" % adapter)
+		if OS.has_feature("web") or Performance3D.is_weak_adapter(adapter):
+			_use_low_graphics("browser" if OS.has_feature("web") else adapter)
 	_build_panel()
 	_controller = ControllerDevice.new()
 	_controller.name = "ControllerDevice"
@@ -687,7 +696,28 @@ func _mouse_row_has_action() -> bool:
 	return false
 
 
+func _pace_frames(delta: float) -> void:
+	var minimized := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MINIMIZED
+	var cap := Performance3D.frame_cap(minimized)
+	if Engine.max_fps != cap:
+		Engine.max_fps = cap
+		_slow_s = 0.0
+	if _low_graphics or minimized or not _window_focused:
+		return
+	_slow_s = _slow_s + delta if Engine.get_frames_per_second() < Performance3D.SLOW_FPS else 0.0
+	if _slow_s >= Performance3D.SLOW_AFTER_S:
+		_use_low_graphics("frame rate under %d" % int(Performance3D.SLOW_FPS))
+
+
+func _use_low_graphics(why: String) -> void:
+	_low_graphics = true
+	Performance3D.apply_low(get_viewport(), _env, _core_light)
+	GcLog.note("gc", "light graphics: " + why)
+
+
 func _process(delta: float) -> void:
+	if DisplayServer.get_name() != "headless":
+		_pace_frames(delta)
 	_caps_sweep()
 	for id in _planet_body_nodes:
 		var b: Node3D = _planet_body_nodes[id]
@@ -789,6 +819,7 @@ func _build_galaxy_3d() -> void:
 	_galaxy_root = root
 
 	var env := Environment.new()
+	_env = env
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color.BLACK
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -819,6 +850,7 @@ func _build_galaxy_3d() -> void:
 	_camera = cam
 
 	var core_light := OmniLight3D.new()
+	_core_light = core_light
 	core_light.position = GALAXY_CORE_POS
 	core_light.light_energy = 30.0
 	core_light.light_color = Color(1.0, 0.88, 0.6)
@@ -2062,7 +2094,7 @@ func _bar_glass(bar: Control, edge_at_bottom: bool) -> void:
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bg.color = Color(Tokens.SURFACE, 0.72)
 	var shader := load("res://ui/frosted_bar.gdshader")
-	if shader != null:
+	if shader != null and not _low_graphics:
 		var smat := ShaderMaterial.new()
 		smat.shader = shader
 		bg.material = smat

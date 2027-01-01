@@ -17,6 +17,8 @@ const CLI_RELATIVE := ".local/kyber_cli/kyber_cli.exe"
 
 const CLI_URL := "https://api.prod.kyber.gg/download/kyber-cli-win64.zip?branch=main"
 const CLI_DIR := "user://kyber_cli"
+const JOIN_DIR := "gc_join"
+const SHARED_CATEGORIES: Array[String] = ["gameplay", "map", "maps"]
 const CRASH_FIX_MOD := "GalacticConquestCompatabilityPatch.fbmod"
 const CLI_FILES: Array[String] = ["kyber_cli.exe", "maxima-bootstrap.exe", "maxima-service.exe", "rust_lib.dll"]
 
@@ -327,6 +329,48 @@ static func extra_choices(dir: String) -> PackedStringArray:
 	return out
 
 
+static func share_pack_mods(mods: PackedStringArray, dir: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	for mod in mods:
+		var copy := PackedByteArray()
+		if mod.contains("/"):
+			copy = as_gameplay(FileAccess.get_file_as_bytes(dir.path_join(mod)))
+		if copy.is_empty():
+			out.append(mod)
+			continue
+		var shared := JOIN_DIR.path_join(mod)
+		var target := dir.path_join(shared)
+		if FileAccess.get_file_as_bytes(target) != copy:
+			DirAccess.make_dir_recursive_absolute(target.get_base_dir())
+			var file := FileAccess.open(target, FileAccess.WRITE)
+			if file == null:
+				return PackedStringArray()
+			file.store_buffer(copy)
+			file.close()
+		out.append(shared)
+	return out
+
+
+static func as_gameplay(bytes: PackedByteArray) -> PackedByteArray:
+	if bytes.size() < 30:
+		return PackedByteArray()
+	var at := 25 + bytes[24] + 4
+	var start := 0
+	for i in 3:
+		start = at
+		at = bytes.find(0, start) + 1
+		if at <= 0:
+			return PackedByteArray()
+	if SHARED_CATEGORIES.has(bytes.slice(start, at - 1).get_string_from_utf8().to_lower()):
+		return PackedByteArray()
+	var out := bytes.slice(0, start)
+	out.append_array("Gameplay".to_utf8_buffer())
+	out.append(0)
+	out.append_array(bytes.slice(at))
+	out.encode_s64(12, bytes.decode_s64(12) + out.size() - bytes.size())
+	return out
+
+
 static func with_extras(mods: PackedStringArray, extras: PackedStringArray, dir: String) -> PackedStringArray:
 	var out := mods.duplicate()
 	var packs := collections(dir)
@@ -487,6 +531,9 @@ static func start(cli: String, preset: String, extras: PackedStringArray, passwo
 			return {"ok": false, "reason": "Couldn't copy the crash fix into KYBER's Mods folder."}
 		if not mods.has(CRASH_FIX_MOD):
 			mods.append(CRASH_FIX_MOD)
+	mods = share_pack_mods(mods, dir)
+	if mods.is_empty():
+		return {"ok": false, "reason": "Couldn't prepare the mod pack for joining players."}
 	var built := KyberPluginInstaller.build_kbplugin(KyberPluginInstaller.kbplugin_path())
 	if not bool(built.get("ok", false)):
 		return {"ok": false, "reason": String(built.get("reason", "Couldn't package the plugin."))}
